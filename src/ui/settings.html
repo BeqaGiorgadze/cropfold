@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cropfold settings</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src app: data: blob:; font-src app:; connect-src app: data: blob:">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="settings.css"></head>
+<body><div id="top"><img src="/assets/icon.png" width="44" height="44" alt=""><div><h1 id="lead"></h1><p id="sub"></p></div></div>
+<h2>Shortcuts</h2>
+<div class="list">
+  <div class="line"><div>Capture an area<small data-note="hotkeyArea"></small></div><button class="key" data-key="hotkeyArea"></button></div>
+  <div class="line"><div>Capture an area, second shortcut<small data-note="hotkeyAreaAlt"></small></div><button class="key" data-key="hotkeyAreaAlt"></button></div>
+  <div class="line"><div>Copy the whole screen<small data-note="hotkeyScreen"></small></div><button class="key" data-key="hotkeyScreen"></button></div>
+</div>
+<h2>Capturing</h2>
+<div class="list">
+  <label class="line"><div>Copy as soon as I let go<small>Skips the toolbar. Drag, release, paste.</small></div><input type="checkbox" data-set="instantCopy"></label>
+  <label class="line"><div>Show a preview after each capture<small>Drag it into Figma, a chat or a folder.</small></div><input type="checkbox" data-set="showThumb"></label>
+  <label class="line"><div>Start with Windows</div><input type="checkbox" data-set="launchAtLogin"></label>
+</div>
+<h2>Save button puts files in</h2>
+<div class="list"><div class="line"><div id="folder"></div><button class="plain" id="pick">Change</button></div></div>
+<div id="about"><p id="ver" role="status"></p><button class="plain" id="update" hidden></button></div>
+<script type="module" src="settings.js"></script></body></html>

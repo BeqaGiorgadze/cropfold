@@ -1,0 +1,27 @@
+appId: app.cropfold.desktop
+productName: Cropfold
+copyright: Cropfold
+directories: { output: dist }
+files:
+  - src/**
+  - assets/**
+  - "!assets/logo.png"
+  - package.json
+  - "!**/node_modules/koffi/{doc,vendor}/**"
+  - "!**/node_modules/@koromix/koffi-linux-*/**"
+electronLanguages: [en-US]
+asarUnpack: ["**/*.node"]
+npmRebuild: false
+win:
+  icon: assets/icon.ico
+  target: [{ target: nsis, arch: [x64] }]
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Cropfold-Setup.${ext}
+  differentialPackage: true  # updates fetch only what changed
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+publish: { provider: github, owner: BeqaGiorgadze, repo: cropfold }

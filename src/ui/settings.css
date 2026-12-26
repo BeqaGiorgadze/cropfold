@@ -1,0 +1,12 @@
+body { background: var(--panel); padding: 24px 28px 18px; overflow-y: auto; font-size: 14px; }
+#top { display: flex; gap: 14px; align-items: center; margin-bottom: 4px; }
+h1 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; } #top p { color: var(--muted); }
+h2 { font-size: 13px; font-weight: 600; margin: 22px 0 8px; }
+.list { background: var(--raised); border-radius: 11px; box-shadow: 0 0 0 1px var(--line); }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 14px; min-height: 50px; } .line + .line { border-top: 1px solid var(--line); }
+small { display: block; font-size: 12.5px; color: var(--muted); } small:empty { display: none; } small.bad { color: var(--accent); }
+.key { min-width: 116px; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--well); font: 500 13px/1 var(--mono); flex: none; } .key:hover { background: var(--line); } .key.rec { background: var(--accent); color: #fff; font-family: var(--ui); } .key.none { color: var(--muted); font-family: var(--ui); }
+.plain { height: 32px; padding: 0 12px; border-radius: 8px; background: var(--well); font-weight: 600; flex: none; } .plain:hover { background: var(--line); }
+#folder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; direction: rtl; text-align: left; }
+input[type=checkbox] { appearance: none; width: 40px; height: 24px; border-radius: 12px; background: var(--line); position: relative; flex: none; transition: background .12s; } input[type=checkbox]::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .12s; } input[type=checkbox]:checked { background: var(--accent); } input[type=checkbox]:checked::after { transform: translateX(16px); }
+#about { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; min-height: 32px; } #ver { color: var(--muted); font-size: 12.5px; }

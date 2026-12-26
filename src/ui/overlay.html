@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cropfold</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src app: data: blob:; font-src app:; connect-src app: data: blob:">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="overlay.css"></head>
+<body>
+<canvas id="shot"></canvas><canvas id="ink"></canvas>
+<div class="shade" id="sT"></div><div class="shade" id="sL"></div><div class="shade" id="sR"></div><div class="shade" id="sB"></div>
+<div id="hover" hidden></div>
+<div id="sel" hidden>
+  <i class="mark tl"></i><i class="mark tr"></i><i class="mark bl"></i><i class="mark br"></i>
+  <b data-h="n"></b><b data-h="s"></b><b data-h="w"></b><b data-h="e"></b><b data-h="nw"></b><b data-h="ne"></b><b data-h="sw"></b><b data-h="se"></b>
+</div>
+<div id="dims" hidden></div>
+<div id="loupe" hidden><canvas width="132" height="132"></canvas><p><i></i><span></span></p><small></small></div>
+<div id="hint" hidden></div>
+<div id="bar" hidden>
+  <div class="row style" id="styleRow" hidden><span id="colors"></span><u id="styleGap"></u><span id="sizes"></span><span id="cutOpts" hidden><em id="cutSay" role="status"></em><button data-cut="keep" data-icon="brush" class="wide">Keep</button><button data-cut="remove" data-icon="eraser" class="wide">Remove</button><button data-cut="reset" class="wide">Start over</button></span></div>
+  <div class="row">
+    <span id="tools">
+      <button data-tool="select" data-icon="select" data-tip="Select and move  V"></button>
+      <button data-tool="arrow" data-icon="arrow" data-tip="Arrow  A"></button>
+      <button data-tool="line" data-icon="line" data-tip="Line  L"></button>
+      <button data-tool="rect" data-icon="rect" data-tip="Box  R"></button>
+      <button data-tool="ellipse" data-icon="ellipse" data-tip="Circle  O"></button>
+      <button data-tool="pen" data-icon="pen" data-tip="Pen  P"></button>
+      <button data-tool="marker" data-icon="marker" data-tip="Highlight  H"></button>
+      <button data-tool="text" data-icon="text" data-tip="Text  T"></button>
+      <button data-tool="step" data-icon="step" data-tip="Number  N"></button>
+      <button data-tool="blur" data-icon="blur" data-tip="Blur  B"></button>
+      <button data-tool="cutout" data-icon="cutout" data-tip="Cut out an object  X"></button>
+      <button data-act="undo" data-icon="undo" data-tip="Undo  Ctrl+Z"></button>
+      <button data-act="redo" data-icon="redo" data-tip="Redo  Ctrl+Y"></button>
+    </span><u></u>
+    <button data-act="path" data-icon="path" data-tip="Copy file path  Ctrl+Shift+C"></button>
+    <button data-act="pin" data-icon="pin" data-tip="Pin on screen  Ctrl+P"></button>
+    <button data-act="save" data-icon="save" data-tip="Save  Ctrl+S"></button>
+    <button data-act="edit" data-icon="edit" data-tip="Backgrounds and frames  E" class="wide">Edit</button>
+    <button data-act="copy" data-icon="copy" data-tip="Copy  Enter" class="wide main">Copy</button>
+  </div>
+</div>
+<script type="module" src="overlay.js"></script></body></html>

@@ -1,0 +1,30 @@
+{
+  "name": "cropfold",
+  "productName": "Cropfold",
+  "version": "0.4.0",
+  "description": "Fast screenshots with an editor, backgrounds and device frames",
+  "author": "Cropfold",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node scripts/icons.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "koffi": "^3.5.1"
+  },
+  "devDependencies": {
+    "@electron/asar": "^4.3.4",
+    "@fontsource-variable/geist-mono": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "lucide-static": "^1.96.0",
+    "onnxruntime-web": "^1.31.1",
+    "playwright-core": "^1.66.1",
+    "resedit": "^3.1.1"
+  }
+}

@@ -1,0 +1,12 @@
+import { fillIcons } from './lib/icons.js';
+const api = window.cropfold; fillIcons();
+api.onPin((png, transparent) => { document.body.classList.toggle('alpha', transparent); document.querySelector('img').src = URL.createObjectURL(new Blob([png], { type: 'image/png' })); });
+let from = null;
+addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('button')) { from = { x: e.screenX, y: e.screenY }; document.body.setPointerCapture(e.pointerId); } });
+addEventListener('pointermove', (e) => { if (from) { api.pinMove(e.screenX - from.x, e.screenY - from.y); from = { x: e.screenX, y: e.screenY }; } });
+addEventListener('pointerup', () => { from = null; });
+addEventListener('wheel', (e) => api.pinScale(e.deltaY < 0 ? 1.08 : 1 / 1.08), { passive: true });
+addEventListener('dblclick', () => api.pinAction('close'));
+addEventListener('contextmenu', (e) => { e.preventDefault(); api.pinAction('menu'); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape') api.pinAction('close'); if (e.ctrlKey && e.code === 'KeyC') api.pinAction('copy'); });
+document.querySelector('button').onclick = () => api.pinAction('close');

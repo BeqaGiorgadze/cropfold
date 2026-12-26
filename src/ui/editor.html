@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cropfold</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src app: data: blob:; font-src app:; connect-src app: data: blob:">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="editor.css"></head>
+<body>
+<header>
+  <div class="group">
+    <button id="capture" class="txt" data-icon="camera" data-tip="Take a screenshot">Capture</button>
+    <button id="open" data-icon="image" data-tip="Open an image  Ctrl+O" aria-label="Open an image"></button>
+  </div>
+  <div class="group" id="tools" role="toolbar" aria-label="Drawing tools">
+    <button data-tool="select" data-icon="select" data-tip="Select and move  V"></button>
+    <button data-tool="crop" data-icon="crop" data-tip="Crop  C"></button>
+    <button data-tool="cutout" data-icon="cutout" data-tip="Cut out an object  X"></button><u></u>
+    <button data-tool="arrow" data-icon="arrow" data-tip="Arrow  A"></button>
+    <button data-tool="line" data-icon="line" data-tip="Line  L"></button>
+    <button data-tool="rect" data-icon="rect" data-tip="Box  R"></button>
+    <button data-tool="ellipse" data-icon="ellipse" data-tip="Circle  O"></button>
+    <button data-tool="pen" data-icon="pen" data-tip="Pen  P"></button>
+    <button data-tool="marker" data-icon="marker" data-tip="Highlight  H"></button>
+    <button data-tool="text" data-icon="text" data-tip="Text  T"></button>
+    <button data-tool="step" data-icon="step" data-tip="Number  N"></button>
+    <button data-tool="blur" data-icon="blur" data-tip="Blur  B"></button><u></u>
+    <button id="undo" data-icon="undo" data-tip="Undo  Ctrl+Z"></button>
+    <button id="redo" data-icon="redo" data-tip="Redo  Ctrl+Y"></button>
+  </div>
+  <div class="group end">
+    <button id="settings" data-icon="settings" data-tip="Settings"></button>
+  </div>
+</header>
+<main>
+  <section id="stage" tabindex="-1">
+    <div id="scroll"><div id="board" hidden><canvas id="view"></canvas><i class="m a"></i><i class="m b"></i><i class="m c"></i><i class="m d"></i><div id="cropBox" hidden></div></div></div>
+    <div id="style" hidden><span id="colors"></span><u id="styleGap"></u><span id="sizes"></span><span id="cutOpts" hidden><em id="cutSay" role="status"></em><button data-cut="keep" data-icon="brush" class="wide">Keep</button><button data-cut="remove" data-icon="eraser" class="wide">Remove</button><button data-cut="reset" class="wide">Start over</button></span></div>
+    <div id="empty"><h1>Nothing open yet</h1><p>Take a screenshot, paste an image, or drop a file here.</p><button class="cta" id="capture2" data-icon="camera">Capture an area</button></div>
+    <div id="info" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <nav id="recents" aria-label="Recent screenshots" hidden></nav>
+  </section>
+  <aside id="panel">
+    <div class="scroller">
+      <section><h2>Looks</h2><div id="looks"></div></section>
+      <section><h2>Frame</h2><div id="frames"></div><input id="label" type="text" maxlength="80" hidden><label id="focusRow" class="slide" hidden>Position<input type="range" id="focus" min="0" max="100"><output></output></label></section>
+      <section><h2>Background</h2><div id="bgs"></div><input type="file" id="bgFile" accept="image/*" hidden></section>
+      <section id="sliders">
+        <label class="slide">Padding<input type="range" id="pad" min="0" max="25" step="0.5"><output></output></label>
+        <label class="slide">Corners<input type="range" id="radius" min="0" max="50"><output></output></label>
+        <label class="slide">Shadow<input type="range" id="shadow" min="0" max="100"><output></output></label>
+      </section>
+      <section><h2>Angle</h2><div class="seg" id="tilts"></div></section>
+      <section><h2>Shape</h2><div class="seg" id="ratios"></div></section>
+    </div>
+    <footer>
+      <button id="copy" class="cta" data-icon="copy" data-tip="Ctrl+C">Copy</button>
+      <button id="save" class="ghost" data-icon="save" data-tip="Ctrl+S">Save</button>
+      <button id="more" class="ghost sq" data-icon="more" aria-label="More" aria-haspopup="true"></button>
+      <div id="menu" hidden><button data-x="save-as">Save as…</button><button data-x="path">Copy file path</button><button data-x="pin">Pin on screen</button><button data-x="folder">Open save folder</button></div>
+    </footer>
+  </aside>
+</main>
+<script type="module" src="editor.js"></script></body></html>

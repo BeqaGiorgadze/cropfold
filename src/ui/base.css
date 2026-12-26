@@ -1,0 +1,23 @@
+@font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans.woff2") format("woff2"); font-weight: 400 700; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/geist-mono.woff2") format("woff2"); font-weight: 100 900; }
+:root {
+  --stage: #E5DEF1; --panel: #FAF8FE; --raised: #FFFFFF; --well: #EEE8F8; --ink: #1B0B36; --muted: #64587C; --line: #DFD6EE;
+  --accent: #7A1FE0; --accent-ink: #FFFFFF; --accent-soft: #F0E4FF; --accent-fill: linear-gradient(#9238F4, #6A18CC); --glow: #A855FF;
+  --bar: #1E0E3E; --bar-ink: #F5F0FF; --bar-muted: #B7A8D6; --bar-well: #37215F; --bar-line: #473070;
+  --ui: "Instrument Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; --mono: "Geist Mono", "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --stage: #12082A; --panel: #1B0D38; --raised: #2B1952; --well: #140929; --ink: #F5F0FF; --muted: #B7A8D6; --line: #3A2765; --accent: #8E35F2; --accent-soft: #3C1675; }
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; font: 500 13px/1.4 var(--ui); color: var(--ink); cursor: default; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { display: block; flex: none; }
+[hidden] { display: none !important; }
+.type-here { position: absolute; z-index: 30; background: rgba(255,255,255,.14); border: 0; outline: 1.5px dashed var(--accent); outline-offset: 3px; padding: 0; resize: none; overflow: hidden; white-space: pre; border-radius: 2px; user-select: text; -webkit-user-select: text; text-shadow: 0 0 3px rgba(0,0,0,.35); cursor: text; }
+.type-here::placeholder { color: inherit; opacity: .5; }
+[data-tip] { position: relative; }
+[data-tip]:hover::after { content: attr(data-tip); position: absolute; z-index: 60; left: 50%; top: calc(100% + 9px); transform: translateX(-50%); padding: 5px 8px; border-radius: 6px; background: #12072A; color: #F5F0FF; font: 500 12px/1.2 var(--ui); white-space: nowrap; pointer-events: none; opacity: 0; animation: tip .1s .35s forwards; }
+.tips-up [data-tip]:hover::after { top: auto; bottom: calc(100% + 9px); }
+@keyframes tip { to { opacity: 1; } }
