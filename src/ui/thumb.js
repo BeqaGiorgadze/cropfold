@@ -51,7 +51,6 @@ function drop() {
 }
 addEventListener('pointerup', drop);
 addEventListener('pointercancel', drop);
-document.getElementById('pic').addEventListener('dblclick', () => api.thumbAction('edit'));
 addEventListener('keydown', (e) => { if (e.code === 'Escape') api.thumbAction('close'); });
 card.addEventListener('click', (e) => {
   if (justPulled) return; // a swipe that began on a button is not a press

@@ -16,20 +16,6 @@ contextBridge.exposeInMainWorld('cropfold', {
   onObjects: on('objects'),
   copyText: (text) => ipcRenderer.invoke('copy-text', text),
 
-  // editor
-  onOpen: on('editor:open'),
-  onEditorShown: on('editor:shown'),
-  editorDrawn: () => ipcRenderer.send('editor:drawn'),
-  editorOpened: () => ipcRenderer.send('editor:opened'),
-  editorReady: () => ipcRenderer.send('editor:ready'),
-  exportImage: (payload) => ipcRenderer.invoke('editor:export', payload),
-  openDialog: () => ipcRenderer.invoke('editor:open-dialog'),
-  recents: () => ipcRenderer.invoke('recents'),
-  onRecents: on('recents-changed'),
-  showInFolder: (name) => ipcRenderer.send('show-in-folder', name),
-  capture: () => ipcRenderer.send('capture'),
-  openSettings: () => ipcRenderer.send('open-settings'),
-
   // settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),

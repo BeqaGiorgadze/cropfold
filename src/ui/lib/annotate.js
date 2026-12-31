@@ -1,4 +1,4 @@
-// Annotation tools shared by the capture overlay and the editor.
+// Annotation tools of the capture overlay.
 // Shapes live in image pixels, so they stay sharp at any zoom or export size.
 
 export const COLORS = ['#F5333F', '#FF9F0A', '#FFD60A', '#12B76A', '#2E6BFF', '#8B3DFF', '#FFFFFF', '#15181D'];
@@ -19,7 +19,7 @@ export class Annotator {
     this.shapes = []; this.undoStack = []; this.redoStack = [];
     this.tool = null; this.color = COLORS[0]; this.size = 2;
     this.draft = null; this.selected = null; this.drag = null;
-    this.extra = null; // editor keeps its crop here, so undo covers it
+    this.extra = null; // anything else that undo should cover
     this.cut = 0;      // and which cutout is in use
   }
   reset(shapes = [], extra = null, cut = 0) {

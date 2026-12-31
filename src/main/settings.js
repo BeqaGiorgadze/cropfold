@@ -13,8 +13,6 @@ const defaults = () => ({
   showThumb: true,
   launchAtLogin: false,
   folder: app.getPath('desktop'), // where the Save button puts files
-  look: null,        // last look used in the editor
-  looks: [],         // looks the person saved
   tool: { color: '#F5333F', size: 2 },
   lastArea: null,
   seenWelcome: false,

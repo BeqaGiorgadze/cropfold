@@ -4,7 +4,7 @@
 
 Called Cropmark up to version 0.3. Installing Cropfold replaces it and keeps its settings.
 
-Screenshots for Windows: capture, copy, dress up, pin. Runs from the tray.
+Screenshots for Windows: capture, draw, copy, pin. Runs from the tray.
 
 ## Install
 
@@ -24,9 +24,7 @@ After that it updates itself: new versions download in the background, and a mes
 | Capturing | `L` | Select the last area again |
 | Capturing | `C` (before selecting) | Copy the colour under the pointer |
 | Selected | `Enter` or double-click | Copy |
-| Selected | `Shift+Enter` | Copy with your last background and frame |
 | Selected | `Ctrl+Shift+C` | Copy a file path, for terminals and Claude Code |
-| Selected | `E` | Open in the editor |
 | Selected | `Ctrl+S`, `Ctrl+P` | Save, pin on screen |
 | Selected | arrows, `Shift`, `Ctrl` | Move by 1 px, by 10 px, resize |
 | Preview card | drag right | Dismiss it |
@@ -36,7 +34,7 @@ After that it updates itself: new versions download in the background, and a mes
 | Drawing | `V`, `Delete` | Select and move a drawing, delete it |
 
 Nothing is saved to your folders until you press Save. Save puts files on the desktop; change that in Settings.
-The 30 newest captures stay in a private cache for the editor's recent strip, for up to a week.
+The 30 newest captures stay in a private cache, for dragging out and copied file paths, for up to a week.
 
 ## Publishing an update
 
@@ -58,11 +56,11 @@ Needs Node 22 or newer.
 - `src/main/objects.js`, `objects-helper.js`: which objects are under the pointer, through Windows UI Automation, in a process of its own
 - `src/ui/overlay.js`: selecting an area
 - `src/ui/lib/snap.js`: choosing the object to outline, and finding edges in the picture
-- `src/ui/editor.js`: the editor
-- `src/ui/lib/compose.js`: backgrounds, frames, tilt, export
 - `src/ui/lib/annotate.js`: drawing tools
 - `src/ui/lib/cutout.js`, `cutout-worker.js`: cutting out objects
-- `scripts/`: generators for the backgrounds and icons. The app icons come from `assets/logo.png`
+- `scripts/`: generators for the icons. The app icons come from `assets/logo.png`
+
+Up to version 0.4.1 there was also an editor with backgrounds and device frames. Its code is in the history, at the tag `v0.4.1`.
 
 Cut out runs MobileSAM (Apache 2.0) through ONNX Runtime Web (MIT), on this computer.
 

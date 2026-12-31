@@ -12,7 +12,7 @@ button { display: inline-flex; align-items: center; justify-content: center; bor
 #foot button { color: var(--bar-muted); } #foot button:hover { background: var(--bar-well); color: var(--bar-ink); }
 #foot button.done { color: #3DD68C; }
 #msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#edit, #x { position: absolute; top: 8px; opacity: 0; transition: opacity .12s; background: rgba(30,14,62,.94); box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
-#edit { left: 8px; width: auto; padding: 0 11px 0 9px; gap: 6px; font-weight: 600; } #x { right: 8px; }
-#card:hover #edit, #card:hover #x { opacity: 1; } #edit:hover { background: var(--accent); } #x:hover { background: var(--bar-line); }
+#x { position: absolute; top: 8px; opacity: 0; transition: opacity .12s; background: rgba(30,14,62,.94); box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+#x { right: 8px; }
+#card:hover #x { opacity: 1; } #x:hover { background: var(--bar-line); }
 @media (prefers-reduced-motion: reduce) { #card.in { animation: none; } #card.back, #card.gone { transition: none; } }

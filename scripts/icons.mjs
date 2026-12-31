@@ -1,6 +1,6 @@
 // Generates src/ui/lib/icons.js from Lucide (ISC) and copies the UI fonts.
 import fs from 'node:fs';
-const map = { select: 'mouse-pointer-2', arrow: 'move-up-right', line: 'minus', rect: 'square', ellipse: 'circle', pen: 'pencil', marker: 'highlighter', text: 'type', blur: 'grid-3x3', undo: 'undo-2', redo: 'redo-2', copy: 'copy', save: 'save', pin: 'pin', edit: 'wand-sparkles', close: 'x', crop: 'crop', image: 'image-plus', folder: 'folder', settings: 'settings', camera: 'camera', more: 'ellipsis', trash: 'trash-2', plus: 'plus', path: 'link', check: 'check', cutout: 'scissors', eraser: 'eraser', brush: 'brush', download: 'download' };
+const map = { select: 'mouse-pointer-2', arrow: 'move-up-right', line: 'minus', rect: 'square', ellipse: 'circle', pen: 'pencil', marker: 'highlighter', text: 'type', blur: 'grid-3x3', undo: 'undo-2', redo: 'redo-2', copy: 'copy', save: 'save', pin: 'pin', close: 'x', camera: 'camera', trash: 'trash-2', path: 'link', cutout: 'scissors', eraser: 'eraser', brush: 'brush' };
 const out = {};
 for (const [k, f] of Object.entries(map)) {
   out[k] = fs.readFileSync(`node_modules/lucide-static/icons/${f}.svg`, 'utf8').replace(/<!--.*?-->/s, '').replace(/<svg[\s\S]*?>/, '').replace('</svg>', '').replace(/\s+/g, ' ').trim();

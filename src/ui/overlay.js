@@ -1,5 +1,4 @@
 import { Annotator, COLORS, TOOL_KEYS, typeText, drawShapes, boundsOf, strokeOf } from './lib/annotate.js';
-import { compose, loadBackground, toPng, DEFAULT_LOOK } from './lib/compose.js';
 import { Cutout, drawPreview, drawMark } from './lib/cutout.js';
 import { Edges, choose, same } from './lib/snap.js';
 import { fillIcons } from './lib/icons.js';
@@ -321,7 +320,7 @@ addEventListener('keydown', (e) => {
   if (!S || busy) return;
   const c = e.code, ctrl = e.ctrlKey || e.metaKey;
   const go = (fn) => { e.preventDefault(); fn(); };
-  if (c === 'Enter' || c === 'NumpadEnter') return go(() => { if (!sel) sel = { ...full(), window: null }; finish(e.shiftKey ? 'copy-styled' : 'copy'); });
+  if (c === 'Enter' || c === 'NumpadEnter') return go(() => { if (!sel) sel = { ...full(), window: null }; finish('copy'); });
   if (ctrl && c === 'KeyA') return go(() => { sel = { ...full(), window: null }; layout(); });
   if (!sel) {
     if (c === 'KeyC') return go(() => { const h = hexAt(clamp(Math.floor(mouse.x * k), 0, S.width - 1), clamp(Math.floor(mouse.y * k), 0, S.height - 1)); api.copyText(h); copied = h; drawLoupe(); });
@@ -344,7 +343,6 @@ addEventListener('keydown', (e) => {
     paintInk(); layout();
   });
   if (ctrl || e.altKey) return;
-  if (c === 'KeyE') return go(() => finish('edit'));
   if (c === 'KeyV') return go(() => setTool('select'));
   if (c === 'Delete' || c === 'Backspace') return go(() => notes.remove());
   if (TOOL_KEYS[c]) return go(() => setTool(TOOL_KEYS[c]));
@@ -359,6 +357,7 @@ function trimTo(b, r) {
   x1 = Math.max(r.x, Math.floor(x1)); y1 = Math.max(r.y, Math.floor(y1)); x2 = Math.min(r.x + r.w, Math.ceil(x2)); y2 = Math.min(r.y + r.h, Math.ceil(y2));
   return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
+const toPng = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? b.arrayBuffer().then(ok, no) : no(new Error('The picture is too large to export.'))), 'image/png'));
 async function finish(action) {
   if (!sel || busy) return;
   if (typing) typing.finish();
@@ -377,18 +376,11 @@ async function finish(action) {
     const pic = document.createElement('canvas'); pic.width = r.w; pic.height = r.h;
     const x = pic.getContext('2d');
     if (object) x.drawImage(object.bitmap, cutRect.x - r.x, cutRect.y - r.y); else x.drawImage(shot, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
-    const out = { action, rect: r, area, transparent: !!object && action !== 'copy-styled', window: sel.window ?? null, tool: { color: notes.color, size: notes.size } };
+    const out = { action, rect: r, area, transparent: !!object, window: sel.window ?? null, tool: { color: notes.color, size: notes.size } };
     const shapes = structuredClone(notes.shapes);
     for (const s of shapes) { s.x -= r.x; s.x2 -= r.x; s.y -= r.y; s.y2 -= r.y; if (s.pts) for (const p of s.pts) { p[0] -= r.x; p[1] -= r.y; } }
-    if (action === 'copy-styled') {
-      const look = { ...DEFAULT_LOOK, ...S.look };
-      const c = compose({ image: pic, shapes }, look, { wall: await loadBackground(look) }).canvas;
-      out.action = 'copy'; out.png = await toPng(c);
-    } else {
-      if (action === 'edit' && shapes.length) { out.base = await toPng(pic); out.shapes = shapes; } // keep drawings editable
-      if (shapes.length) { const src = document.createElement('canvas'); src.width = r.w; src.height = r.h; src.getContext('2d').drawImage(pic, 0, 0); drawShapes(x, shapes, src); }
-      out.png = await toPng(pic);
-    }
+    if (shapes.length) { const src = document.createElement('canvas'); src.width = r.w; src.height = r.h; src.getContext('2d').drawImage(pic, 0, 0); drawShapes(x, shapes, src); }
+    out.png = await toPng(pic);
     api.finish(out);
   } catch (err) { console.error(err); busy = false; layout(); }
 }

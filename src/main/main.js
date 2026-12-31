@@ -67,8 +67,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
 function servePages() {
   protocol.handle('app', async (req) => {
     const pathname = decodeURIComponent(new URL(req.url).pathname);
-    const [, area, rest] = pathname.match(/^\/(assets|captures|thumbs)\/(.+)$/) || [];
-    if (area === 'thumbs') return smallPicture(rest);
+    const [, area, rest] = pathname.match(/^\/(assets|captures)\/(.+)$/) || [];
     const root = area === 'assets' ? ASSETS : area === 'captures' ? cacheDir() : UI;
     const file = path.join(root, rest || pathname);
     if (!isInside(root, file)) return new Response('', { status: 403 });
@@ -83,15 +82,6 @@ function servePages() {
       return new Response(r.body, { status: r.status, headers });
     } catch { return new Response('', { status: 404 }); }
   });
-}
-
-async function smallPicture(name) {
-  const dir = cacheDir(), file = path.join(dir, name);
-  if (!isInside(dir, file)) return new Response('', { status: 403 });
-  let img;
-  try { img = await nativeImage.createThumbnailFromPath(file, { width: 256, height: 256 }); }
-  catch { img = nativeImage.createFromPath(file); if (img.getSize().width > 256) img = img.resize({ width: 256 }); }
-  return img.isEmpty() ? new Response('', { status: 404 }) : new Response(img.toPNG(), { headers: { 'content-type': 'image/png', 'cross-origin-resource-policy': 'same-origin' } });
 }
 
 const stamp = (d = new Date()) => {
@@ -112,13 +102,12 @@ function niceName(raw) {
   return s ? s[0].toUpperCase() + s.slice(1) : 'Screenshot';
 }
 
-// Captures live in a private cache for recents, drag-out and "copy path".
+// Captures live in a private cache for drag-out and "copy path".
 // Nothing reaches the person's own folders until they press Save.
 const cacheDir = () => path.join(app.getPath('userData'), 'Recent captures');
 async function keep(buf, label) {
   const file = await freshPath(cacheDir(), `${niceName(label)} ${stamp()}`, 'png');
   await fsp.writeFile(file, buf);
-  editor?.webContents.send('recents-changed');
   tidyCache().catch(() => {});
   return file;
 }
@@ -267,7 +256,7 @@ async function startCapture(attempt = 1) {
         cursor: { x: cursor.x - o.display.bounds.x, y: cursor.y - o.display.bounds.y },
         windows: windows.map((w, index) => ({ index, x: w.x - phys.x, y: w.y - phys.y, width: w.width, height: w.height })),
         lastArea: s.lastArea?.display === o.display.id ? s.lastArea.rect : null,
-        instantCopy: s.instantCopy, look: s.look, tool: s.tool,
+        instantCopy: s.instantCopy, tool: s.tool,
       });
     });
     // No answer: replace the screen and take the picture again, without needing another press.
@@ -348,13 +337,12 @@ ipcMain.on('overlay:finish', async (e, p) => {
   catch (err) { report('Cropfold could not finish that capture', err); }
 });
 
-async function deliver({ action, png, base, shapes, label, display, rect, transparent }) {
+async function deliver({ action, png, label, display, rect, transparent }) {
   const buf = Buffer.from(png);
   if (action === 'copy') await copyImage(buf); // first, so paste works right away
   const file = await keep(buf, label);
   const saved = action === 'save' ? await saveTo(buf, path.basename(file, '.png')) : null;
   if (action === 'path') await clipboard.writeText(file);
-  if (action === 'edit') return openEditor({ png: base || png, shapes: shapes || [], name: path.basename(file, '.png') });
   if (action === 'pin') return makePin(buf, file, display, rect, transparent);
   if (settings.all().showThumb) showThumb({ file, saved, buf, action, display, transparent });
 }
@@ -452,9 +440,8 @@ ipcMain.on('thumb:action', async (_e, action) => {
       return;
     }
     hideThumb();
-    if (action === 'edit') openEditorFile(file);
     if (action === 'pin') makePin(await fsp.readFile(file), file, screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), null, transparent);
-    if (action === 'delete') { if (thumbState.saved) await shell.trashItem(thumbState.saved); await fsp.rm(file, { force: true }); editor?.webContents.send('recents-changed'); }
+    if (action === 'delete') { if (thumbState.saved) await shell.trashItem(thumbState.saved); await fsp.rm(file, { force: true }); }
   } catch (err) { report('That did not work', err); }
 });
 
@@ -527,115 +514,27 @@ ipcMain.on('pin:scale', (e, factor) => {
 ipcMain.on('pin:action', async (e, action) => {
   const p = pins.get(e.sender.id); if (!p) return;
   const copy = () => copyImage(Buffer.from(p.buf)).catch((err) => report('Could not copy', err));
-  const edit = () => { openEditor({ png: Buffer.from(p.buf), shapes: [], name: path.parse(p.file).name }); p.win.close(); };
   if (action === 'close') p.win.close();
   if (action === 'copy') copy();
   if (action === 'menu') Menu.buildFromTemplate([
     { label: 'Copy', click: copy },
-    { label: 'Open in editor', click: edit },
     { label: 'Save', click: () => saveTo(Buffer.from(p.buf), path.parse(p.file).name).then((f) => shell.showItemInFolder(f)).catch((err) => report('Could not save', err)) },
     { type: 'separator' },
     { label: 'Unpin', click: () => p.win.close() },
   ]).popup({ window: p.win });
 });
 
-// ───────────────────────── editor
-
-let editor = null, editorReady = null;
-const barColors = () => (nativeTheme.shouldUseDarkColors ? { color: '#1B0D38', symbolColor: '#F5F0FF', height: 51 } : { color: '#FAF8FE', symbolColor: '#1B0B36', height: 51 });
-
-function ensureEditor() {
-  if (editor && !editor.isDestroyed()) return editorReady;
-  editor = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 940, minHeight: 600, show: false, title: 'Cropfold',
-    icon: path.join(ASSETS, 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: isWin ? barColors() : false,
-    backgroundColor: barColors().color, webPreferences,
-  });
-  editor.setMenu(null);
-  lockDown(editor);
-  // Closing hides it, so the next open is instant.
-  editor.on('close', (e) => { if (!quitting) { e.preventDefault(); editor.hide(); } });
-  editorReady = new Promise((resolve) => ipcMain.once('editor:ready', resolve));
-  editor.webContents.on('render-process-gone', () => { editor.destroy(); editor = null; });
-  editor.loadURL('app://ui/editor.html');
-  return editorReady;
-}
-nativeTheme.on('updated', () => { if (isWin && editor && !editor.isDestroyed()) editor.setTitleBarOverlay(barColors()); });
-
-async function openEditor(doc) {
-  await ensureEditor();
-  if (doc) { // wait for the picture, so the window never flashes empty
-    const opened = new Promise((ok) => { ipcMain.once('editor:opened', ok); setTimeout(ok, 4000); });
-    editor.webContents.send('editor:open', doc);
-    await opened;
-  }
-  if (editor.isMinimized()) editor.restore();
-  if (doc && !editor.isVisible()) { // reveal it only once the picture is on screen
-    editor.setOpacity(0);
-    const drawn = new Promise((ok) => { ipcMain.once('editor:drawn', ok); setTimeout(ok, 700); });
-    editor.show();
-    editor.webContents.send('editor:shown');
-    await drawn;
-    editor.setOpacity(1);
-  }
-  editor.show();
-  editor.focus();
-}
-async function openEditorFile(file) {
-  try { await openEditor({ png: await fsp.readFile(file), shapes: [], name: path.parse(file).name }); }
-  catch (err) { report('Could not open that image', err); }
-}
-
-ipcMain.handle('editor:export', async (_e, { action, png, name, transparent }) => {
-  const buf = Buffer.from(png);
-  const label = niceName(String(name || 'Screenshot').replace(/ styled.*$/, '').replace(/[ ]\d{4}-\d\d-\d\d.*$/, '')) + ' styled';
-  if (action === 'copy') { await copyImage(buf); return { ok: true }; }
-  if (action === 'pin') { const f = await keep(buf, label); makePin(buf, f, screen.getDisplayMatching(editor.getBounds()), null, transparent); return { ok: true }; }
-  if (action === 'path') { const f = await keep(buf, label); await clipboard.writeText(f); return { ok: true, file: path.basename(f) }; }
-  if (action === 'save') { const f = await saveTo(buf, `${label} ${stamp()}`); return { ok: true, file: path.basename(f) }; }
-  if (action === 'save-as') {
-    const r = await dialog.showSaveDialog(editor, {
-      defaultPath: path.join(settings.all().folder, `${label} ${stamp()}.png`),
-      filters: [{ name: 'PNG image', extensions: ['png'] }, { name: 'JPEG image', extensions: ['jpg'] }],
-    });
-    if (r.canceled) return { ok: false };
-    const jpg = /\.jpe?g$/i.test(r.filePath);
-    await fsp.writeFile(r.filePath, jpg ? nativeImage.createFromBuffer(buf).toJPEG(92) : buf);
-    return { ok: true, file: path.basename(r.filePath) };
-  }
-  return { ok: false };
-});
-ipcMain.handle('editor:open-dialog', async () => {
-  const r = await dialog.showOpenDialog(editor, { properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'] }] });
-  if (r.canceled) return null;
-  return { png: await fsp.readFile(r.filePaths[0]), name: path.parse(r.filePaths[0]).name };
-});
-ipcMain.handle('recents', async () => {
-  const dir = cacheDir();
-  try {
-    const names = (await fsp.readdir(dir)).filter((n) => /\.(png|jpe?g|webp)$/i.test(n));
-    const rows = await Promise.all(names.map(async (name) => ({ name, time: (await fsp.stat(path.join(dir, name))).mtimeMs })));
-    return rows.sort((a, b) => b.time - a.time).slice(0, 24);
-  } catch { return []; }
-});
-ipcMain.on('show-in-folder', (_e, name) => {
-  const dir = settings.all().folder;
-  const file = name ? path.join(dir, name) : null;
-  if (file && isInside(dir, file) && fs.existsSync(file)) shell.showItemInFolder(file);
-  else { fs.mkdirSync(dir, { recursive: true }); shell.openPath(dir); }
-});
-ipcMain.on('capture', () => { const wasOpen = editor?.isVisible(); editor?.hide(); setTimeout(() => pressCapture('editor'), wasOpen ? 220 : 0); });
-ipcMain.on('open-settings', () => openSettings());
 ipcMain.handle('copy-text', (_e, text) => clipboard.writeText(String(text)));
 
 // ───────────────────────── settings window + hotkeys
 
 let settingsWin = null;
+const windowColor = () => (nativeTheme.shouldUseDarkColors ? '#1B0D38' : '#FAF8FE');
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
   settingsWin = new BrowserWindow({
     width: 540, height: 700, resizable: false, maximizable: false, show: false, title: 'Cropfold settings',
-    icon: path.join(ASSETS, 'icon.png'), backgroundColor: barColors().color, webPreferences,
+    icon: path.join(ASSETS, 'icon.png'), backgroundColor: windowColor(), webPreferences,
   });
   settingsWin.setMenu(null);
   lockDown(settingsWin);
@@ -670,7 +569,7 @@ const view = () => ({ ...settings.all(), hotkeyState, version: app.getVersion(),
 
 ipcMain.handle('settings:get', () => view());
 ipcMain.handle('settings:set', (_e, patch) => {
-  const allowed = ['hotkeyArea', 'hotkeyAreaAlt', 'hotkeyScreen', 'instantCopy', 'showThumb', 'launchAtLogin', 'look', 'looks', 'tool', 'seenWelcome'];
+  const allowed = ['hotkeyArea', 'hotkeyAreaAlt', 'hotkeyScreen', 'instantCopy', 'showThumb', 'launchAtLogin', 'tool', 'seenWelcome'];
   const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k)));
   settings.set(clean);
   if ('launchAtLogin' in clean && isWin) app.setLoginItemSettings({ openAtLogin: clean.launchAtLogin, args: ['--hidden'] });
@@ -713,7 +612,6 @@ function buildTray() {
     item('Capture area', area, () => setTimeout(() => pressCapture('tray menu'), 180)),
     item('Copy whole screen', works('hotkeyScreen'), () => setTimeout(captureScreenNow, 250)),
     { type: 'separator' },
-    { label: 'Open editor', click: () => openEditor() },
     { label: 'Open save folder', click: () => { fs.mkdirSync(s.folder, { recursive: true }); shell.openPath(s.folder); } },
     { type: 'separator' },
     { label: 'Settings', click: openSettings },
@@ -725,7 +623,7 @@ function buildTray() {
 
 // ───────────────────────── start
 
-app.on('second-instance', (_e, argv) => { if (wantsCapture(argv)) pressCapture('command'); else openEditor(); });
+app.on('second-instance', (_e, argv) => { if (wantsCapture(argv)) pressCapture('command'); else openSettings(); });
 app.on('window-all-closed', () => { /* lives in the tray */ });
 app.on('before-quit', () => { quitting = true; settings.flush(); });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); objects.stop(); });
@@ -763,5 +661,4 @@ app.whenReady().then(async () => {
   for (const ev of ['resume', 'unlock-screen']) powerMonitor.on(ev, () => { note(ev); updates.look(); if (!session && !hotkeysPaused) registerHotkeys(); syncOverlays(); });
   if (wantsCapture(process.argv)) pressCapture('command');
   else if (!startedHidden && !settings.all().seenWelcome) { openSettings(); settings.set({ seenWelcome: true }); }
-  setTimeout(ensureEditor, 1200); // warm it up once the important parts are ready
 });
