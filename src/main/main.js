@@ -394,6 +394,7 @@ function ensureThumb() {
 async function showThumb({ file, saved, buf, action, display, transparent }) {
   const win = ensureThumb();
   await win.ready;
+  if (session) return; // another capture has already started
   const img = nativeImage.createFromBuffer(buf);
   const size = img.getSize();
   const scale = Math.min(1, 640 / size.width, 480 / size.height);
@@ -403,10 +404,36 @@ async function showThumb({ file, saved, buf, action, display, transparent }) {
   win.setBounds({ x: a.x + a.width - THUMB.width - 8, y: a.y + a.height - THUMB.height - 8, ...THUMB });
   win.webContents.send('thumb', { src: small.toDataURL(), width: size.width, height: size.height, action, transparent, saved: !!saved });
   win.showInactive();
+  watchThumb();
 }
-function hideThumb() { if (thumb && !thumb.isDestroyed()) thumb.hide(); }
+function hideThumb() { clearInterval(thumbTimer); if (thumb && !thumb.isDestroyed()) thumb.hide(); }
 
-ipcMain.on('thumb:drag', (e) => { if (thumbState) e.sender.startDrag({ file: thumbState.file, icon: thumbState.icon }); });
+// The card always leaves by itself. The time is kept here, from where the
+// pointer really is: the page can miss the pointer leaving, for example when a
+// picture is dragged out. A pointer that only rests on the card does not hold it.
+const STAY = 5000, AFTER = 2500, RESTING = 8000;
+let thumbTimer = null, thumbUntil = 0, thumbMoved = 0; // moved: when the pointer last moved over the card
+function watchThumb() {
+  clearInterval(thumbTimer);
+  thumbUntil = Date.now() + STAY;
+  thumbMoved = 0;
+  let last = screen.getCursorScreenPoint();
+  thumbTimer = setInterval(() => {
+    if (!thumb || thumb.isDestroyed() || !thumb.isVisible()) return clearInterval(thumbTimer);
+    const now = Date.now(), p = screen.getCursorScreenPoint(), b = thumb.getBounds();
+    const over = p.x >= b.x && p.y >= b.y && p.x < b.x + b.width && p.y < b.y + b.height;
+    if (over && (p.x !== last.x || p.y !== last.y)) thumbMoved = now;
+    last = p;
+    if (over && now - thumbMoved < RESTING) thumbUntil = Math.max(thumbUntil, now + AFTER);
+    if (now >= thumbUntil) { note('preview closed by itself'); hideThumb(); }
+  }, 250);
+}
+
+ipcMain.on('thumb:drag', (e) => {
+  if (!thumbState) return;
+  e.sender.startDrag({ file: thumbState.file, icon: thumbState.icon }); // on Windows this returns once the picture is dropped
+  thumbUntil = Date.now() + AFTER; thumbMoved = 0;
+});
 ipcMain.on('thumb:action', async (_e, action) => {
   if (!thumbState) return;
   const { file, transparent } = thumbState;

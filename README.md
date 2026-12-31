@@ -29,6 +29,8 @@ After that it updates itself: new versions download in the background, and a mes
 | Selected | `E` | Open in the editor |
 | Selected | `Ctrl+S`, `Ctrl+P` | Save, pin on screen |
 | Selected | arrows, `Shift`, `Ctrl` | Move by 1 px, by 10 px, resize |
+| Preview card | drag right | Dismiss it |
+| Preview card | drag the picture up, down or left | Drop the file into another app |
 | Drawing | `A L R O P H T N B` | Arrow, line, box, circle, pen, highlight, text, number, blur |
 | Drawing | `X` | Cut out: circle or paint over an object, everything else turns transparent. `Alt` removes |
 | Drawing | `V`, `Delete` | Select and move a drawing, delete it |
