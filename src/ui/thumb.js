@@ -1,11 +1,12 @@
 import { fillIcons } from './lib/icons.js';
 const api = window.cropfold, card = document.getElementById('card'), msg = document.getElementById('msg');
 fillIcons();
-api.onThumb(({ src, width, height, action, transparent, saved }) => {
+api.onThumb(({ src, width, height, action, transparent, length, saved }) => {
   markSaved(saved);
   card.classList.toggle('alpha', !!transparent);
+  card.classList.toggle('film', !!length); document.getElementById('length').textContent = length || '';
   card.querySelector('img').src = src;
-  msg.textContent = { copy: 'Copied', save: 'Saved', path: 'Path copied' }[action] || 'Captured';
+  msg.textContent = { copy: 'Copied', save: 'Saved', path: 'Path copied', video: 'Recorded' }[action] || 'Captured';
   msg.title = `${width} × ${height}`;
   letGo(); card.classList.remove('back', 'gone'); card.style.transform = card.style.opacity = '';
   card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');

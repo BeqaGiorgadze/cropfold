@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cropfold drawing</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src app:">
+<link rel="stylesheet" href="base.css"><style>
+html, body { background: transparent; }
+body.draws { cursor: crosshair; }
+canvas { position: absolute; inset: 0; width: 100vw; height: 100vh; }
+/* Everything here lies outside the recorded area, or is gone before recording starts. */
+#frame { position: absolute; pointer-events: none; outline: 3px solid var(--glow); outline-offset: 2px; border-radius: 1px; }
+#frame.wait { box-shadow: 0 0 0 9999px rgba(16,6,36,.5); }
+#frame.paused { outline-color: #FFD60A; }
+#frame.full { outline: 0; }
+#count { position: absolute; transform: translate(-50%, -50%); width: 132px; height: 132px; border-radius: 50%; background: var(--bar); color: var(--bar-ink); font: 600 72px/132px var(--ui); text-align: center; }
+</style></head>
+<body><canvas></canvas><div id="frame" class="wait" hidden></div><div id="count" hidden></div>
+<script type="module" src="ink.js"></script></body></html>

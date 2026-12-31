@@ -38,6 +38,8 @@ module.exports = {
     // Stuck on an app that hangs: end it, the next question starts a new one.
     waiting ||= setTimeout(() => { const c = child; gone(c, 'was stuck, restarted'); c?.kill(); }, 6000);
   },
+  /** What was read so far may have moved. */
+  forget() { if (child) send({ forget: true }); },
   /** Capture over: let go of everything, and leave memory after two quiet minutes. */
   rest() {
     if (!child) return;

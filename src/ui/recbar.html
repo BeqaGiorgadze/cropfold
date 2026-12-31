@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cropfold recording</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src app: data: blob:; font-src app:; connect-src app: blob:">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="recbar.css"></head>
+<body><div id="wrap">
+<div id="tip" role="status"></div>
+<div class="row" id="style" hidden><span id="colors"></span><u></u><span id="sizes"></span></div>
+<div class="row" id="setup">
+  <button data-do="close" data-icon="close" data-say="Cancel"></button><u></u>
+  <button data-set="recMic" class="wide" data-on="mic" data-off="micOff">Microphone</button><button data-menu="mic" class="slim" data-icon="more" data-size="14" data-say="Choose a microphone"></button>
+  <button data-set="recSound" class="wide" data-on="sound" data-off="soundOff">Computer sound</button>
+  <button data-set="recCamera" class="wide" data-on="video" data-off="videoOff">Camera</button><button data-menu="camera" class="slim" data-icon="more" data-size="14" data-say="Choose a camera"></button><u></u>
+  <button data-do="area" class="wide size" data-icon="area" data-say="Pick another area"><span id="dims"></span></button>
+  <button data-do="begin" class="wide main"><i></i>Record</button>
+</div>
+<div class="row" id="run" hidden>
+  <div id="time" title=""><i></i><span>0:00</span></div>
+  <button data-cmd="pause" data-say="Pause  Alt+Shift+P"></button>
+  <button data-cmd="stop" class="wide main" data-icon="stop" data-size="14" data-say="Stop and keep the video">Stop</button><u></u>
+  <button data-tool="" data-icon="pointer" data-say="Use the mouse  Alt+0"></button>
+  <button data-tool="arrow" data-icon="arrow" data-say="Arrow  Alt+1"></button>
+  <button data-tool="line" data-icon="line" data-say="Line  Alt+2"></button>
+  <button data-tool="rect" data-icon="rect" data-say="Box  Alt+3"></button>
+  <button data-tool="ellipse" data-icon="ellipse" data-say="Circle  Alt+4"></button>
+  <button data-tool="pen" data-icon="pen" data-say="Pen  Alt+5"></button>
+  <button data-tool="marker" data-icon="marker" data-say="Highlighter pen  Alt+6"></button>
+  <button data-tool="text" data-icon="text" data-say="Text  Alt+7"></button>
+  <button data-tool="step" data-icon="step" data-say="Number  Alt+8"></button>
+  <button data-tool="spot" data-icon="spot" data-say="Highlight an object: click it, or drag a box  Alt+9"></button>
+  <button data-do="undo" data-icon="undo" data-say="Undo the last drawing"></button>
+  <button data-do="clear" data-icon="eraser" data-say="Remove all drawings  Alt+Delete"></button><u></u>
+  <button data-mute="mic" data-on="mic" data-off="micOff"></button>
+  <button data-mute="sound" data-on="sound" data-off="soundOff"></button>
+  <button data-set="recCamera" data-on="video" data-off="videoOff"></button><u></u>
+  <button data-cmd="restart" data-icon="restart" data-say="Start over"></button>
+  <button data-cmd="discard" data-icon="trash" data-say="Delete this recording"></button>
+</div></div>
+<script type="module" src="recbar.js"></script></body></html>

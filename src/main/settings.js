@@ -9,10 +9,14 @@ const defaults = () => ({
   hotkeyArea: 'PrintScreen',
   hotkeyAreaAlt: 'Alt+Q',
   hotkeyScreen: 'Control+PrintScreen',
+  hotkeyRecord: 'Alt+Shift+R',
   instantCopy: false,
   showThumb: true,
   launchAtLogin: false,
   folder: app.getPath('desktop'), // where the Save button puts files
+  recSound: true, recMic: false, recMicId: '', recCamera: false, recCameraId: '',
+  recCountdown: true,
+  recSmooth: false,  // 60 pictures a second instead of 30
   tool: { color: '#F5333F', size: 2 },
   lastArea: null,
   seenWelcome: false,

@@ -41,7 +41,7 @@ for (const b of bar.querySelectorAll('[data-tip]')) b.setAttribute('aria-label',
 // ── receive a frozen screen
 
 api.onShot((s) => {
-  S = null; sel = null; hot = null; drag = null; busy = false; notes.reset(); dropCut(); dropSnap(); setTool(null);
+  S = null; sel = null; hot = null; drag = null; busy = false; delete hint.dataset.snap; notes.reset(); dropCut(); dropSnap(); setTool(null);
   const src = s.data, buf = src.byteOffset % 4 ? src.slice() : src;
   pixels = new Uint32Array(buf.buffer, buf.byteOffset, s.width * s.height);
   for (let i = 0; i < pixels.length; i++) { const v = pixels[i]; pixels[i] = 0xff000000 | ((v & 0xff) << 16) | (v & 0xff00) | ((v >>> 16) & 0xff); } // BGRA → RGBA
@@ -66,6 +66,12 @@ api.onReset((keepShot) => {
   S = null; pixels = null; busy = false; shot.width = shot.height = ink.width = ink.height = 1;
   for (const el of [selEl, hoverEl, dims, loupe, hint, bar]) el.hidden = true;
 });
+
+// ── picking what to record goes straight on; there is nothing to draw on yet
+
+const recording = () => S?.mode === 'record';
+const atOnce = () => S.instantCopy || recording();
+const usual = () => (recording() ? 'record' : 'copy');
 
 // ── geometry
 
@@ -136,6 +142,7 @@ function layout() {
   if (!hint.hidden && hint.dataset.snap !== String(snap)) {
     hint.dataset.snap = snap;
     hint.innerHTML = (snap ? [['Click', 'this object'], ['Scroll', 'larger or smaller'], ['Let go of Alt', 'windows'], ['Esc', 'cancel']]
+      : recording() ? [['Drag', 'area to record'], ['Click', 'window'], ['Alt', 'snap to object'], ['Enter', 'whole screen'], ['L', 'last area'], ['Esc', 'cancel']]
       : [['Drag', 'area'], ['Click', 'window'], ['Alt', 'snap to object'], ['Enter', 'whole screen'], ['L', 'last area'], ['Esc', 'cancel']])
       .map(([key, does]) => `<span><kbd>${key}</kbd>${does}</span>`).join('');
   }
@@ -240,9 +247,9 @@ addEventListener('pointerup', (e) => {
   if (was.kind === 'press') {
     if (sel) { sel = null; findHot(); }           // clicked outside: start over
     else if (hot) sel = { ...hot };
-    if (sel && S.instantCopy) return void finish('copy');
+    if (sel && atOnce()) return void finish(usual());
   }
-  if (was.kind === 'new') { if (sel.w < 3 || sel.h < 3) { sel = null; findHot(); } else if (S.instantCopy) return void finish('copy'); }
+  if (was.kind === 'new') { if (sel.w < 3 || sel.h < 3) { sel = null; findHot(); } else if (atOnce()) return void finish(usual()); }
   if (was.kind === 'cut') { const m = cutDraft; cutDraft = null; if (m) cut.setMarks([...cut.marks, m]); }
   if (was.kind === 'draw') notes.up();
   layout();
@@ -320,11 +327,11 @@ addEventListener('keydown', (e) => {
   if (!S || busy) return;
   const c = e.code, ctrl = e.ctrlKey || e.metaKey;
   const go = (fn) => { e.preventDefault(); fn(); };
-  if (c === 'Enter' || c === 'NumpadEnter') return go(() => { if (!sel) sel = { ...full(), window: null }; finish('copy'); });
-  if (ctrl && c === 'KeyA') return go(() => { sel = { ...full(), window: null }; layout(); });
+  if (c === 'Enter' || c === 'NumpadEnter') return go(() => { if (!sel) sel = { ...full(), window: null }; finish(usual()); });
+  if (ctrl && c === 'KeyA') return go(() => { sel = { ...full(), window: null }; if (recording()) finish('record'); else layout(); });
   if (!sel) {
     if (c === 'KeyC') return go(() => { const h = hexAt(clamp(Math.floor(mouse.x * k), 0, S.width - 1), clamp(Math.floor(mouse.y * k), 0, S.height - 1)); api.copyText(h); copied = h; drawLoupe(); });
-    if (c === 'KeyL' && S.lastArea) return go(() => { sel = fit(S.lastArea); if (sel.w < 3 || sel.h < 3) { sel = null; return; } sel.window = windowFor(sel); layout(); });
+    if (c === 'KeyL' && S.lastArea) return go(() => { sel = fit(S.lastArea); if (sel.w < 3 || sel.h < 3) { sel = null; return; } sel.window = windowFor(sel); if (recording()) finish('record'); else layout(); });
     return;
   }
   if (ctrl) {
@@ -365,6 +372,7 @@ async function finish(action) {
   try {
     let r = { x: Math.round(sel.x), y: Math.round(sel.y), w: Math.max(1, Math.round(sel.w)), h: Math.max(1, Math.round(sel.h)) };
     const area = r, mine = S;
+    if (action === 'record') { api.finish({ action, rect: r, window: sel.window ?? null }); return; }
     let object = null;
     if (hasCut()) {
       await cut.done();

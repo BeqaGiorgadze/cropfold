@@ -16,6 +16,17 @@ contextBridge.exposeInMainWorld('cropfold', {
   onObjects: on('objects'),
   copyText: (text) => ipcRenderer.invoke('copy-text', text),
 
+  // recording
+  onRec: on('rec'),
+  onInk: on('ink'),
+  onCam: on('cam'),
+  rec: (what, value) => ipcRenderer.send('rec:do', what, value),
+  ink: (what, value) => ipcRenderer.send('ink:do', what, value),
+  camFail: (why) => ipcRenderer.send('cam:fail', why),
+  recOpen: () => ipcRenderer.invoke('rec:open'),
+  recWrite: (position, data) => ipcRenderer.invoke('rec:write', position, data),
+  recDone: (info) => ipcRenderer.invoke('rec:done', info),
+
   // settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),

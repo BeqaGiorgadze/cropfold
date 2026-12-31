@@ -4,7 +4,7 @@
 
 Called Cropmark up to version 0.3. Installing Cropfold replaces it and keeps its settings.
 
-Screenshots for Windows: capture, draw, copy, pin. Runs from the tray.
+Screenshots and screen recordings for Windows: capture, draw, copy, pin. Runs from the tray.
 
 ## Install
 
@@ -19,6 +19,7 @@ After that it updates itself: new versions download in the background, and a mes
 | --- | --- | --- |
 | Anywhere | `PrtSc` or `Alt+Q` | Capture an area |
 | Anywhere | `Ctrl+PrtSc` | Copy the whole screen |
+| Anywhere | `Alt+Shift+R` | Record video: pick an area, window or the whole screen. Press again to start, and again to stop |
 | Capturing | drag / click | Select an area / snap to a window |
 | Capturing | hold `Alt`, click | Snap to the object under the pointer: a video, picture, button or panel. Scroll for a larger or smaller one |
 | Capturing | `L` | Select the last area again |
@@ -32,6 +33,14 @@ After that it updates itself: new versions download in the background, and a mes
 | Drawing | `A L R O P H T N B` | Arrow, line, box, circle, pen, highlight, text, number, blur |
 | Drawing | `X` | Cut out: circle or paint over an object, everything else turns transparent. `Alt` removes |
 | Drawing | `V`, `Delete` | Select and move a drawing, delete it |
+| Recording | `Alt+1` to `Alt+8` | Draw: arrow, line, box, circle, pen, highlighter, text, number. The same keys again, or `Alt+0`, give the mouse back |
+| Recording | `Alt+9` | Highlight an object: click it or drag a box, and the rest goes dim. Click it again to turn it off |
+| Recording | `Alt+Shift+P`, `Alt+Delete` | Pause, remove all drawings |
+
+## Recording
+
+Drawings are part of the video, the controls are not. Turn on the microphone, the computer's sound and the camera in the bar before you start.
+Videos are MP4 (H.264, 30 or 60 frames a second). Ones you did not save stay for 30 days: right-click the tray icon, **Recent recordings**.
 
 Nothing is saved to your folders until you press Save. Save puts files on the desktop; change that in Settings.
 The 30 newest captures stay in a private cache, for dragging out and copied file paths, for up to a week.
@@ -54,6 +63,9 @@ Needs Node 22 or newer.
 - `src/main/native.js`: screen capture and window detection through Win32
 - `src/main/updates.js`, `src/ui/news.*`: automatic updates and their message
 - `src/main/objects.js`, `objects-helper.js`: which objects are under the pointer, through Windows UI Automation, in a process of its own
+- `src/main/recorder.js`: the windows, shortcuts and file of a recording
+- `src/ui/recbar.js`: the recording controls, and making the video
+- `src/ui/ink.js`: drawing on the live screen
 - `src/ui/overlay.js`: selecting an area
 - `src/ui/lib/snap.js`: choosing the object to outline, and finding edges in the picture
 - `src/ui/lib/annotate.js`: drawing tools
@@ -63,5 +75,7 @@ Needs Node 22 or newer.
 Up to version 0.4.1 there was also an editor with backgrounds and device frames. Its code is in the history, at the tag `v0.4.1`.
 
 Cut out runs MobileSAM (Apache 2.0) through ONNX Runtime Web (MIT), on this computer.
+
+Videos are written by [Mediabunny](https://mediabunny.dev) (MPL 2.0).
 
 Icons: Lucide (ISC). Fonts: Instrument Sans and Geist Mono (OFL).

@@ -1,4 +1,4 @@
-// Annotation tools of the capture overlay.
+// Annotation tools of the capture overlay and of recordings.
 // Shapes live in image pixels, so they stay sharp at any zoom or export size.
 
 export const COLORS = ['#F5333F', '#FF9F0A', '#FFD60A', '#12B76A', '#2E6BFF', '#8B3DFF', '#FFFFFF', '#15181D'];

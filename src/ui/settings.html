@@ -7,12 +7,18 @@
   <div class="line"><div>Capture an area<small data-note="hotkeyArea"></small></div><button class="key" data-key="hotkeyArea"></button></div>
   <div class="line"><div>Capture an area, second shortcut<small data-note="hotkeyAreaAlt"></small></div><button class="key" data-key="hotkeyAreaAlt"></button></div>
   <div class="line"><div>Copy the whole screen<small data-note="hotkeyScreen"></small></div><button class="key" data-key="hotkeyScreen"></button></div>
+  <div class="line"><div>Record video, then stop<small data-note="hotkeyRecord"></small></div><button class="key" data-key="hotkeyRecord"></button></div>
 </div>
 <h2>Capturing</h2>
 <div class="list">
   <label class="line"><div>Copy as soon as I let go<small>Skips the toolbar. Drag, release, paste.</small></div><input type="checkbox" data-set="instantCopy"></label>
   <label class="line"><div>Show a preview after each capture<small>Drag it into Figma, a chat or a folder.</small></div><input type="checkbox" data-set="showThumb"></label>
   <label class="line"><div>Start with Windows</div><input type="checkbox" data-set="launchAtLogin"></label>
+</div>
+<h2>Recording</h2>
+<div class="list">
+  <label class="line"><div>Count down from 3 first</div><input type="checkbox" data-set="recCountdown"></label>
+  <label class="line"><div>Smoother motion<small>60 frames a second instead of 30. Larger files.</small></div><input type="checkbox" data-set="recSmooth"></label>
 </div>
 <h2>Save button puts files in</h2>
 <div class="list"><div class="line"><div id="folder"></div><button class="plain" id="pick">Change</button></div></div>

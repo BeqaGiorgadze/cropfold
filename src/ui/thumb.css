@@ -16,3 +16,6 @@ button { display: inline-flex; align-items: center; justify-content: center; bor
 #x { right: 8px; }
 #card:hover #x { opacity: 1; } #x:hover { background: var(--bar-line); }
 @media (prefers-reduced-motion: reduce) { #card.in { animation: none; } #card.back, #card.gone { transition: none; } }
+#play, #length { display: none; position: absolute; } .film #play { display: grid; place-items: center; } .film #length { display: block; } .film #foot [data-a=pin] { display: none; }
+#play { left: 50%; top: 74px; width: 46px; height: 46px; margin: -23px; border-radius: 50%; color: #fff; background: var(--accent-fill); box-shadow: 0 3px 12px rgba(0,0,0,.45); } #play:hover { filter: brightness(1.14); } #play svg { fill: currentColor; }
+#length { left: 12px; top: 116px; padding: 3px 7px; border-radius: 5px; background: rgba(18,7,42,.88); font: 500 12px/1.3 var(--mono); }

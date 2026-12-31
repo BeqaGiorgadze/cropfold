@@ -1,8 +1,8 @@
 {
   "name": "cropfold",
   "productName": "Cropfold",
-  "version": "0.5.0",
-  "description": "Fast screenshots with drawing tools and object snapping",
+  "version": "0.6.0",
+  "description": "Fast screenshots and screen recordings with live drawing",
   "author": "Cropfold",
   "license": "UNLICENSED",
   "private": true,
@@ -23,6 +23,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "lucide-static": "^1.96.0",
+    "mediabunny": "^1.66.8",
     "onnxruntime-web": "^1.31.1",
     "playwright-core": "^1.66.1",
     "resedit": "^3.1.1"

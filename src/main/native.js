@@ -33,6 +33,15 @@ function load() {
     DeleteObject: gdi32.func('bool __stdcall DeleteObject(intptr_t obj)'),
     DeleteDC: gdi32.func('bool __stdcall DeleteDC(intptr_t dc)'),
     OpenProcess: k32.func('intptr_t __stdcall OpenProcess(uint32_t access, bool inherit, uint32_t pid)'),
+    OpenClipboard: user32.func('bool __stdcall OpenClipboard(intptr_t hwnd)'),
+    EmptyClipboard: user32.func('bool __stdcall EmptyClipboard()'),
+    SetClipboardData: user32.func('intptr_t __stdcall SetClipboardData(uint32_t format, intptr_t mem)'),
+    CloseClipboard: user32.func('bool __stdcall CloseClipboard()'),
+    GlobalAlloc: k32.func('intptr_t __stdcall GlobalAlloc(uint32_t flags, uintptr_t size)'),
+    GlobalLock: k32.func('void *__stdcall GlobalLock(intptr_t mem)'),
+    GlobalUnlock: k32.func('bool __stdcall GlobalUnlock(intptr_t mem)'),
+    GlobalFree: k32.func('intptr_t __stdcall GlobalFree(intptr_t mem)'),
+    RtlMoveMemory: k32.func('void __stdcall RtlMoveMemory(void *to, void *from, uintptr_t size)'),
     CloseHandle: k32.func('bool __stdcall CloseHandle(intptr_t h)'),
     QueryFullProcessImageNameW: k32.func('bool __stdcall QueryFullProcessImageNameW(intptr_t h, uint32_t flags, void *buf, void *size)'),
   };
@@ -125,4 +134,24 @@ function appName(pid) {
   } catch { return ''; }
 }
 
-module.exports = { available: () => !!api, loadError: () => loadError, grab, listWindows, appName };
+/** Put a file on the clipboard, the way Explorer's Copy does. False when Windows refuses. */
+function copyFile(file) {
+  if (!api) return false;
+  const head = Buffer.alloc(20); // DROPFILES: names start at 20, in UTF-16
+  head.writeUInt32LE(20, 0); head.writeUInt32LE(1, 16);
+  const data = Buffer.concat([head, Buffer.from(`${file}\0\0`, 'utf16le')]);
+  const mem = api.GlobalAlloc(0x42, data.length);
+  if (isZero(mem)) return false;
+  api.RtlMoveMemory(api.GlobalLock(mem), data, data.length);
+  api.GlobalUnlock(mem);
+  let kept = false;
+  if (api.OpenClipboard(0)) {
+    api.EmptyClipboard();
+    kept = !isZero(api.SetClipboardData(15 /* CF_HDROP */, mem));
+    api.CloseClipboard();
+  }
+  if (!kept) api.GlobalFree(mem);
+  return kept;
+}
+
+module.exports = { copyFile, available: () => !!api, loadError: () => loadError, grab, listWindows, appName };

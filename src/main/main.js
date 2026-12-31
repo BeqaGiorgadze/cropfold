@@ -11,6 +11,7 @@ const native = require('./native');
 const objects = require('./objects');
 const settings = require('./settings');
 const updates = require('./updates');
+const recorder = require('./recorder');
 
 const ROOT = path.join(__dirname, '..', '..');
 const UI = path.join(ROOT, 'src', 'ui');
@@ -111,6 +112,11 @@ async function keep(buf, label) {
   tidyCache().catch(() => {});
   return file;
 }
+async function saveCopy(from) {
+  const { name, ext } = path.parse(from), file = await freshPath(settings.all().folder, name, ext.slice(1));
+  await fsp.copyFile(from, file);
+  return file;
+}
 async function saveTo(buf, name) {
   const file = await freshPath(settings.all().folder, name, 'png');
   await fsp.writeFile(file, buf);
@@ -128,6 +134,9 @@ async function tidyCache() {
 async function copyImage(buf) {
   await clipboard.write([new ClipboardItem({ 'image/png': new Blob([buf], { type: 'image/png' }) })]);
 }
+
+/** The file itself, so it can be pasted into a chat or a folder. */
+async function copyFile(file) { if (!native.copyFile(file)) await clipboard.writeText(file); }
 
 function report(title, err) {
   console.error(title, err);
@@ -202,7 +211,8 @@ async function grabDisplay(display) {
 }
 
 /** Every shortcut, tray click and button comes through here. A press must never be lost. */
-function pressCapture(from) {
+function pressCapture(from, mode = 'shot') {
+  if (session?.visible && session.mode !== mode) endCapture(); // the other shortcut: switch over
   if (session?.visible) { // already open: bring it back to the front in case something covered it
     note('press', from, 'already open');
     for (const o of overlays.values()) { o.win.setOpacity(SOLID); o.win.showInactive(); o.win.moveTop(); }
@@ -212,7 +222,11 @@ function pressCapture(from) {
   if (session && Date.now() - session.at < 1200) { note('press', from, 'still opening'); return; }
   if (session) { note('press', from, 'last one got stuck, starting again'); replaceStuck(); endCapture(); }
   else note('press', from);
-  startCapture();
+  startCapture(mode);
+}
+/** Pick what to record. While recording, the same press stops it. */
+function pressRecord(from) {
+  if (recorder.busy()) { note('press', from, 'recording'); recorder.toggle(); } else pressCapture(from, 'record');
 }
 
 /** Swap out capture screens that did not answer for fresh ones. */
@@ -223,10 +237,10 @@ function replaceStuck() {
   }
 }
 
-async function startCapture(attempt = 1) {
+async function startCapture(mode = 'shot', attempt = 1) {
   if (session) return;
   const id = ++sessionId;
-  session = { id, at: Date.now(), visible: false, windows: [] };
+  session = { id, mode, at: Date.now(), visible: false, windows: [] };
   const took = () => `${Date.now() - session?.at}ms`;
   try {
     hideThumb();
@@ -256,14 +270,14 @@ async function startCapture(attempt = 1) {
         cursor: { x: cursor.x - o.display.bounds.x, y: cursor.y - o.display.bounds.y },
         windows: windows.map((w, index) => ({ index, x: w.x - phys.x, y: w.y - phys.y, width: w.width, height: w.height })),
         lastArea: s.lastArea?.display === o.display.id ? s.lastArea.rect : null,
-        instantCopy: s.instantCopy, tool: s.tool,
+        mode, instantCopy: s.instantCopy, tool: s.tool,
       });
     });
     // No answer: replace the screen and take the picture again, without needing another press.
     setTimeout(() => {
       if (session?.id !== id || session.visible) return;
       replaceStuck(); endCapture();
-      if (attempt < 3) startCapture(attempt + 1); else note('gave up after', attempt, 'tries');
+      if (attempt < 3) startCapture(mode, attempt + 1); else note('gave up after', attempt, 'tries');
     }, attempt === 1 ? 1500 : 4000);
   } catch (err) {
     session = null;
@@ -313,7 +327,8 @@ ipcMain.on('overlay:probe', (e, q) => {
 });
 let probing = null;
 objects.start((m) => {
-  if (!session || !probing || probing.wc.isDestroyed()) return;
+  if (!session) return recorder.onObjects(m);
+  if (!probing || probing.wc.isDestroyed()) return;
   if (m.items.length && !session.described) { session.described = true; note('objects found'); }
   probing.wc.send('objects', { id: m.id, window: session.windows.findIndex((w) => w.hwnd === m.hwnd), items: m.items.map((i) => ({ ...i, x: i.x - probing.x, y: i.y - probing.y })) });
 }, note);
@@ -331,11 +346,32 @@ ipcMain.on('overlay:finish', async (e, p) => {
   if (!o || !session) return;
   const win = p.window != null ? session.windows[p.window] : null;
   const label = win ? native.appName(win.pid) : '';
-  settings.set({ lastArea: { display: o.display.id, rect: p.area || p.rect }, tool: p.tool });
+  settings.set({ lastArea: { display: o.display.id, rect: p.area || p.rect }, ...(p.tool ? { tool: p.tool } : {}) });
   endCapture();
+  if (p.action === 'record') return record(o.display, p.rect, label);
   try { await deliver({ ...p, label, display: o.display }); }
   catch (err) { report('Cropfold could not finish that capture', err); }
 });
+
+// ───────────────────────── recording
+
+const recordings = () => path.join(app.getPath('userData'), 'Recordings');
+function record(display, rect, label) {
+  hideThumb();
+  recorder.open(display, rect, label).catch((err) => { recorder.stop(); report('Cropfold could not start recording', err); });
+}
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
+function startRecorder() {
+  recorder.start({
+    webPreferences, lockDown, physicalBounds, note, report, dir: recordings,
+    name: (label) => `${label ? `${niceName(label)} recording` : 'Recording'} ${stamp()}`,
+    changed: buildTray,
+    pick: () => setTimeout(() => pressRecord('change area'), 60),
+    done: ({ file, display, poster, duration }) => showThumb({ file, buf: Buffer.from(poster), action: 'video', display, length: clock(duration) }), // always: it is the way to the file
+  });
+}
+
+// ───────────────────────── after a capture
 
 async function deliver({ action, png, label, display, rect, transparent }) {
   const buf = Buffer.from(png);
@@ -379,18 +415,18 @@ function ensureThumb() {
   thumb.ready = thumb.loadURL('app://ui/thumb.html');
   return thumb;
 }
-async function showThumb({ file, saved, buf, action, display, transparent }) {
+async function showThumb({ file, saved, buf, action, display, transparent, length }) {
   const win = ensureThumb();
   await win.ready;
-  if (session) return; // another capture has already started
+  if (session && !length) return; // another capture has already started
   const img = nativeImage.createFromBuffer(buf);
   const size = img.getSize();
   const scale = Math.min(1, 640 / size.width, 480 / size.height);
   const small = scale < 1 ? img.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)), quality: 'good' }) : img;
-  thumbState = { file, saved, transparent, icon: small.resize({ width: Math.min(160, small.getSize().width) }) };
+  thumbState = { file, saved, transparent, video: !!length, icon: small.resize({ width: Math.min(160, small.getSize().width) }) };
   const a = display.workArea;
   win.setBounds({ x: a.x + a.width - THUMB.width - 8, y: a.y + a.height - THUMB.height - 8, ...THUMB });
-  win.webContents.send('thumb', { src: small.toDataURL(), width: size.width, height: size.height, action, transparent, saved: !!saved });
+  win.webContents.send('thumb', { src: small.toDataURL(), width: size.width, height: size.height, action, transparent, length, saved: !!saved });
   win.showInactive();
   watchThumb();
 }
@@ -399,11 +435,11 @@ function hideThumb() { clearInterval(thumbTimer); if (thumb && !thumb.isDestroye
 // The card always leaves by itself. The time is kept here, from where the
 // pointer really is: the page can miss the pointer leaving, for example when a
 // picture is dragged out. A pointer that only rests on the card does not hold it.
-const STAY = 5000, AFTER = 2500, RESTING = 8000;
+const STAY = 5000, STAY_VIDEO = 15000, AFTER = 2500, RESTING = 8000;
 let thumbTimer = null, thumbUntil = 0, thumbMoved = 0; // moved: when the pointer last moved over the card
 function watchThumb() {
   clearInterval(thumbTimer);
-  thumbUntil = Date.now() + STAY;
+  thumbUntil = Date.now() + (thumbState.video ? STAY_VIDEO : STAY);
   thumbMoved = 0;
   let last = screen.getCursorScreenPoint();
   thumbTimer = setInterval(() => {
@@ -424,10 +460,10 @@ ipcMain.on('thumb:drag', (e) => {
 });
 ipcMain.on('thumb:action', async (_e, action) => {
   if (!thumbState) return;
-  const { file, transparent } = thumbState;
+  const { file, transparent, video } = thumbState;
   try {
     if (action === 'copy' || action === 'path') {
-      if (action === 'copy') await copyImage(await fsp.readFile(file)); else await clipboard.writeText(file);
+      if (action === 'copy' && video) await copyFile(file); else if (action === 'copy') await copyImage(await fsp.readFile(file)); else await clipboard.writeText(file);
       // Show "Copied" briefly, then get out of the way so the app you were in is ready for Ctrl+V.
       const mine = thumbState;
       setTimeout(() => { if (thumbState === mine) hideThumb(); }, 700);
@@ -435,11 +471,12 @@ ipcMain.on('thumb:action', async (_e, action) => {
     }
     if (action === 'save') {
       if (thumbState.saved) { shell.showItemInFolder(thumbState.saved); return hideThumb(); } // second press: show me where
-      thumbState.saved = await saveTo(await fsp.readFile(file), path.basename(file, '.png'));
+      thumbState.saved = await saveCopy(file);
       thumb.webContents.send('thumb-saved', path.basename(settings.all().folder));
       return;
     }
     hideThumb();
+    if (action === 'open') { const err = await shell.openPath(file); if (err) throw new Error(err); }
     if (action === 'pin') makePin(await fsp.readFile(file), file, screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), null, transparent);
     if (action === 'delete') { if (thumbState.saved) await shell.trashItem(thumbState.saved); await fsp.rm(file, { force: true }); }
   } catch (err) { report('That did not work', err); }
@@ -449,7 +486,7 @@ ipcMain.on('thumb:action', async (_e, action) => {
 
 let news = null;
 async function showNews(kind, version) {
-  if (session) { setTimeout(() => showNews(kind, version), 5000); return; } // never on top of a capture
+  if (session || recorder.busy()) { setTimeout(() => showNews(kind, version), 5000); return; } // never on top of a capture
   if (!news || news.isDestroyed()) {
     news = new BrowserWindow({
       width: 372, height: 178, show: false, frame: false, transparent: true, resizable: false, skipTaskbar: true, hasShadow: false,
@@ -533,7 +570,7 @@ const windowColor = () => (nativeTheme.shouldUseDarkColors ? '#1B0D38' : '#FAF8F
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
   settingsWin = new BrowserWindow({
-    width: 540, height: 700, resizable: false, maximizable: false, show: false, title: 'Cropfold settings',
+    width: 540, height: Math.min(880, screen.getPrimaryDisplay().workArea.height - 40), resizable: false, maximizable: false, show: false, title: 'Cropfold settings',
     icon: path.join(ASSETS, 'icon.png'), backgroundColor: windowColor(), webPreferences,
   });
   settingsWin.setMenu(null);
@@ -544,7 +581,7 @@ function openSettings() {
 }
 
 let hotkeyState = {};
-const HOTKEYS = { hotkeyArea: (k) => pressCapture(k), hotkeyAreaAlt: (k) => pressCapture(k), hotkeyScreen: () => captureScreenNow() };
+const HOTKEYS = { hotkeyArea: (k) => pressCapture(k), hotkeyAreaAlt: (k) => pressCapture(k), hotkeyScreen: () => captureScreenNow(), hotkeyRecord: (k) => pressRecord(k) };
 function bindHotkey(key) {
   const keys = settings.all()[key];
   try { return globalShortcut.register(keys, () => HOTKEYS[key](keys)); } catch { return false; }
@@ -554,6 +591,7 @@ function registerHotkeys() {
   const s = settings.all();
   hotkeyState = {};
   for (const key of Object.keys(HOTKEYS)) if (s[key]) { hotkeyState[key] = bindHotkey(key); note('shortcut', s[key], hotkeyState[key] ? 'on' : 'taken by another app'); }
+  recorder.bindKeys();
   buildTray();
   settingsWin?.webContents.send('settings-changed', view());
 }
@@ -569,7 +607,7 @@ const view = () => ({ ...settings.all(), hotkeyState, version: app.getVersion(),
 
 ipcMain.handle('settings:get', () => view());
 ipcMain.handle('settings:set', (_e, patch) => {
-  const allowed = ['hotkeyArea', 'hotkeyAreaAlt', 'hotkeyScreen', 'instantCopy', 'showThumb', 'launchAtLogin', 'tool', 'seenWelcome'];
+  const allowed = ['hotkeyArea', 'hotkeyAreaAlt', 'hotkeyScreen', 'hotkeyRecord', 'recCountdown', 'recSmooth', 'instantCopy', 'showThumb', 'launchAtLogin', 'tool', 'seenWelcome'];
   const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k)));
   settings.set(clean);
   if ('launchAtLogin' in clean && isWin) app.setLoginItemSettings({ openAtLogin: clean.launchAtLogin, args: ['--hidden'] });
@@ -581,7 +619,7 @@ ipcMain.handle('settings:pick-folder', async () => {
   if (!r.canceled) { settings.set({ folder: r.filePaths[0] }); }
   return view();
 });
-ipcMain.on('settings:update', () => (updates.state().step === 'ready' ? updates.install() : updates.look()));
+ipcMain.on('settings:update', () => (updates.state().step === 'ready' && recorder.busy() ? null : updates.state().step === 'ready' ? updates.install() : updates.look()));
 ipcMain.on('settings:pause-hotkeys', (_e, yes) => { hotkeysPaused = yes; if (yes) globalShortcut.unregisterAll(); else registerHotkeys(); });
 
 // ───────────────────────── tray
@@ -591,12 +629,12 @@ function problemReport() {
   const s = settings.all();
   return [`Cropfold ${app.getVersion()}, Windows ${process.getSystemVersion()}, fast capture ${native.available() ? 'on' : 'off'}`,
     ...screen.getAllDisplays().map((d) => `screen ${d.id}: ${d.size.width}x${d.size.height} at ${d.scaleFactor * 100}%`),
-    `shortcuts: ${['hotkeyArea', 'hotkeyAreaAlt', 'hotkeyScreen'].map((k) => `${s[k] || 'none'} ${hotkeyState[k] ? 'on' : 'off'}`).join(', ')}`, '', ...activity].join('\n');
+    `shortcuts: ${['hotkeyArea', 'hotkeyAreaAlt', 'hotkeyScreen', 'hotkeyRecord'].map((k) => `${s[k] || 'none'} ${hotkeyState[k] ? 'on' : 'off'}`).join(', ')}`, '', ...activity].join('\n');
 }
 function updateItem() {
   const { step, version } = updates.state();
   if (step === 'off') return [];
-  if (step === 'ready') return [{ label: `Update now to ${version}`, click: () => updates.install() }];
+  if (step === 'ready') return [{ label: `Update now to ${version}`, enabled: !recorder.busy(), click: () => updates.install() }];
   if (step === 'loading') return [{ label: `Downloading ${version}…`, enabled: false }];
   if (step === 'looking') return [{ label: 'Checking for updates…', enabled: false }];
   return [{ label: 'Check for updates', click: () => { openSettings(); updates.look(); } }]; // Settings shows the answer
@@ -606,12 +644,16 @@ function buildTray() {
   const s = settings.all();
   const works = (k) => (s[k] && hotkeyState[k] ? pretty(s[k]) : '');
   const area = works('hotkeyArea') || works('hotkeyAreaAlt');
-  tray.setToolTip(area ? `Cropfold: press ${area} to capture` : 'Cropfold');
+  if (recorder.live()) tray.setToolTip('Cropfold is recording. Click to stop.');
+  else tray.setToolTip(area ? `Cropfold: press ${area} to capture` : 'Cropfold');
   const item = (label, keys, click) => ({ label: keys ? `${label}\t${keys}` : label, click });
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...(recorder.live() ? [item('Stop recording', works('hotkeyRecord'), () => recorder.stop()), { type: 'separator' }] : []),
     item('Capture area', area, () => setTimeout(() => pressCapture('tray menu'), 180)),
     item('Copy whole screen', works('hotkeyScreen'), () => setTimeout(captureScreenNow, 250)),
+    ...(recorder.busy() ? [] : [item('Record video', works('hotkeyRecord'), () => setTimeout(() => pressRecord('tray menu'), 180))]),
     { type: 'separator' },
+    { label: 'Recent recordings', click: () => { fs.mkdirSync(recordings(), { recursive: true }); shell.openPath(recordings()); } },
     { label: 'Open save folder', click: () => { fs.mkdirSync(s.folder, { recursive: true }); shell.openPath(s.folder); } },
     { type: 'separator' },
     { label: 'Settings', click: openSettings },
@@ -625,7 +667,10 @@ function buildTray() {
 
 app.on('second-instance', (_e, argv) => { if (wantsCapture(argv)) pressCapture('command'); else openSettings(); });
 app.on('window-all-closed', () => { /* lives in the tray */ });
-app.on('before-quit', () => { quitting = true; settings.flush(); });
+app.on('before-quit', (e) => {
+  if (recorder.live()) { e.preventDefault(); recorder.stop().then(() => app.quit()); return; } // finish the video first
+  quitting = true; settings.flush();
+});
 app.on('will-quit', () => { globalShortcut.unregisterAll(); objects.stop(); });
 
 app.whenReady().then(async () => {
@@ -638,11 +683,12 @@ app.whenReady().then(async () => {
   }
   tidyCache().catch(() => {});
   servePages();
+  startRecorder();
   Menu.setApplicationMenu(null);
   if (native.loadError()) console.error('Native capture is off:', native.loadError());
   try {
     tray = new Tray(path.join(ASSETS, isWin ? 'icon.ico' : 'tray.png'));
-    tray.on('click', () => pressCapture('tray'));
+    tray.on('click', () => (recorder.live() ? recorder.stop() : pressCapture('tray')));
   } catch (err) { console.error('No tray here', err.message); }
   registerHotkeys();
   syncOverlays();
