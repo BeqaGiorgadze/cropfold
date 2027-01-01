@@ -270,7 +270,7 @@ async function startCapture(mode = 'shot', attempt = 1) {
         cursor: { x: cursor.x - o.display.bounds.x, y: cursor.y - o.display.bounds.y },
         windows: windows.map((w, index) => ({ index, x: w.x - phys.x, y: w.y - phys.y, width: w.width, height: w.height })),
         lastArea: s.lastArea?.display === o.display.id ? s.lastArea.rect : null,
-        mode, instantCopy: s.instantCopy, tool: s.tool,
+        mode, canRecord: !recorder.busy(), instantCopy: s.instantCopy, tool: s.tool,
       });
     });
     // No answer: replace the screen and take the picture again, without needing another press.
@@ -313,6 +313,12 @@ function reveal(o, id, how) {
 ipcMain.on('overlay:claim', (e) => { // selection started here: clear it on the other screens
   for (const o of overlays.values()) if (o.win.webContents !== e.sender) o.win.webContents.send('reset', true);
   entryFor(e.sender)?.win.focus();
+});
+ipcMain.on('overlay:mode', (e, mode) => { // the Screenshot / Video switch
+  if (!session || !entryFor(e.sender) || !['shot', 'record'].includes(mode)) return;
+  session.mode = mode;
+  note('switched to', mode);
+  for (const o of overlays.values()) o.win.webContents.send('mode', mode);
 });
 ipcMain.on('overlay:cancel', () => endCapture());
 

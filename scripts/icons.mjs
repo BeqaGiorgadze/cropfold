@@ -1,6 +1,6 @@
 // Generates src/ui/lib/icons.js from Lucide (ISC) and copies the UI fonts.
 import fs from 'node:fs';
-const map = { select: 'mouse-pointer-2', arrow: 'move-up-right', line: 'minus', rect: 'square', ellipse: 'circle', pen: 'pencil', marker: 'highlighter', text: 'type', blur: 'grid-3x3', undo: 'undo-2', redo: 'redo-2', copy: 'copy', save: 'save', pin: 'pin', close: 'x', trash: 'trash-2', path: 'link', cutout: 'scissors', eraser: 'eraser', brush: 'brush',
+const map = { select: 'mouse-pointer-2', arrow: 'move-up-right', line: 'minus', rect: 'square', ellipse: 'circle', pen: 'pencil', marker: 'highlighter', text: 'type', blur: 'grid-3x3', undo: 'undo-2', redo: 'redo-2', copy: 'copy', save: 'save', pin: 'pin', close: 'x', trash: 'trash-2', path: 'link', cutout: 'scissors', eraser: 'eraser', brush: 'brush', camera: 'camera',
   stop: 'square', pause: 'pause', play: 'play', restart: 'rotate-ccw', mic: 'mic', micOff: 'mic-off', sound: 'volume-2', soundOff: 'volume-x', video: 'video', videoOff: 'video-off', pointer: 'mouse-pointer', spot: 'focus', more: 'chevron-down', area: 'scan' };
 const out = {};
 for (const [k, f] of Object.entries(map)) {

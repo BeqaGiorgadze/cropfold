@@ -6,7 +6,7 @@ import { fillIcons } from './lib/icons.js';
 const api = window.cropfold, $ = (id) => document.getElementById(id);
 const shot = $('shot'), ink = $('ink'), ictx = ink.getContext('2d');
 const shades = { t: $('sT'), l: $('sL'), r: $('sR'), b: $('sB') };
-const selEl = $('sel'), hoverEl = $('hover'), dims = $('dims'), loupe = $('loupe'), hint = $('hint'), bar = $('bar');
+const selEl = $('sel'), hoverEl = $('hover'), dims = $('dims'), loupe = $('loupe'), hint = $('hint'), bar = $('bar'), modes = $('modes');
 const lens = loupe.querySelector('canvas').getContext('2d');
 
 let S = null;        // current capture
@@ -64,7 +64,7 @@ api.onReset((keepShot) => {
   if (keepShot && S) { S.active = false; layout(); return; }
   // Drop the big buffers while idle.
   S = null; pixels = null; busy = false; shot.width = shot.height = ink.width = ink.height = 1;
-  for (const el of [selEl, hoverEl, dims, loupe, hint, bar]) el.hidden = true;
+  for (const el of [selEl, hoverEl, dims, loupe, hint, bar, modes]) el.hidden = true;
 });
 
 // ── picking what to record goes straight on; there is nothing to draw on yet
@@ -72,6 +72,9 @@ api.onReset((keepShot) => {
 const recording = () => S?.mode === 'record';
 const atOnce = () => S.instantCopy || recording();
 const usual = () => (recording() ? 'record' : 'copy');
+const swap = (mode) => { if (S && !sel && !drag && S.canRecord && mode !== S.mode) api.setMode(mode); };
+api.onMode((mode) => { if (!S) return; S.mode = mode; layout(); });
+modes.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { swap(b.dataset.mode); b.blur(); } });
 
 // ── geometry
 
@@ -139,11 +142,15 @@ function layout() {
   bar.hidden = picking || !!making || busy;
   if (!bar.hidden) placeBar();
   hint.hidden = !(picking && S.active && !drag);
-  if (!hint.hidden && hint.dataset.snap !== String(snap)) {
-    hint.dataset.snap = snap;
+  modes.hidden = hint.hidden || busy || !S.canRecord;
+  for (const b of modes.children) { const on = b.dataset.mode === S.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  document.querySelector('[data-act=record]').hidden = !S.canRecord;
+  const now = `${snap} ${S.mode} ${S.canRecord}`, tab = S.canRecord ? [['Tab', recording() ? 'screenshot' : 'video']] : [];
+  if (!hint.hidden && hint.dataset.snap !== now) {
+    hint.dataset.snap = now;
     hint.innerHTML = (snap ? [['Click', 'this object'], ['Scroll', 'larger or smaller'], ['Let go of Alt', 'windows'], ['Esc', 'cancel']]
-      : recording() ? [['Drag', 'area to record'], ['Click', 'window'], ['Alt', 'snap to object'], ['Enter', 'whole screen'], ['L', 'last area'], ['Esc', 'cancel']]
-      : [['Drag', 'area'], ['Click', 'window'], ['Alt', 'snap to object'], ['Enter', 'whole screen'], ['L', 'last area'], ['Esc', 'cancel']])
+      : recording() ? [['Drag', 'area to record'], ['Click', 'window'], ['Alt', 'snap to object'], ['Enter', 'whole screen'], ['L', 'last area'], ...tab, ['Esc', 'cancel']]
+      : [['Drag', 'area'], ['Click', 'window'], ['Alt', 'snap to object'], ['Enter', 'whole screen'], ['L', 'last area'], ...tab, ['Esc', 'cancel']])
       .map(([key, does]) => `<span><kbd>${key}</kbd>${does}</span>`).join('');
   }
   drawLoupe();
@@ -163,7 +170,7 @@ function placeBar() {
 }
 
 function drawLoupe() {
-  const show = S?.active && ((!sel && !busy) || drag?.kind === 'new' || drag?.kind === 'size');
+  const show = S?.active && !modes.matches(':hover') && ((!sel && !busy) || drag?.kind === 'new' || drag?.kind === 'size');
   loupe.hidden = !show;
   if (!show) return;
   const px = clamp(Math.floor(mouse.x * k), 0, S.width - 1), py = clamp(Math.floor(mouse.y * k), 0, S.height - 1), n = 11, c = 132 / n;
@@ -192,7 +199,7 @@ function paintInk() {
 
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointerdown', (e) => {
-  if (!S || busy || e.target.closest?.('#bar')) return;
+  if (!S || busy || e.target.closest?.('#bar, #modes')) return;
   mouse = { x: e.clientX, y: e.clientY };
   if (e.button === 2) { if (sel) { sel = null; notes.reset(); dropCut(); setTool(null); findHot(); paintInk(); layout(); } else api.cancel(); return; }
   if (e.button !== 0) return;
@@ -330,6 +337,7 @@ addEventListener('keydown', (e) => {
   if (c === 'Enter' || c === 'NumpadEnter') return go(() => { if (!sel) sel = { ...full(), window: null }; finish(usual()); });
   if (ctrl && c === 'KeyA') return go(() => { sel = { ...full(), window: null }; if (recording()) finish('record'); else layout(); });
   if (!sel) {
+    if (c === 'Tab') return go(() => swap(recording() ? 'shot' : 'record'));
     if (c === 'KeyC') return go(() => { const h = hexAt(clamp(Math.floor(mouse.x * k), 0, S.width - 1), clamp(Math.floor(mouse.y * k), 0, S.height - 1)); api.copyText(h); copied = h; drawLoupe(); });
     if (c === 'KeyL' && S.lastArea) return go(() => { sel = fit(S.lastArea); if (sel.w < 3 || sel.h < 3) { sel = null; return; } sel.window = windowFor(sel); if (recording()) finish('record'); else layout(); });
     return;

@@ -17,7 +17,7 @@ After that it updates itself: new versions download in the background, and a mes
 
 | Where | Keys | Does |
 | --- | --- | --- |
-| Anywhere | `PrtSc` or `Alt+Q` | Capture an area |
+| Anywhere | `PrtSc` or `Alt+Q` | Capture an area. Choose **Screenshot** or **Video** at the bottom, or press `Tab` to switch |
 | Anywhere | `Ctrl+PrtSc` | Copy the whole screen |
 | Anywhere | `Alt+Shift+R` | Record video: pick an area, window or the whole screen. Press again to start, and again to stop |
 | Capturing | drag / click | Select an area / snap to a window |

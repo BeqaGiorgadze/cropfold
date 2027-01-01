@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('cropfold', {
   ready: (id) => ipcRenderer.send('overlay:ready', id),
   claim: () => ipcRenderer.send('overlay:claim'),
   cancel: () => ipcRenderer.send('overlay:cancel'),
+  setMode: (mode) => ipcRenderer.send('overlay:mode', mode),
+  onMode: on('mode'),
   finish: (payload) => ipcRenderer.send('overlay:finish', payload),
   probe: (question) => ipcRenderer.send('overlay:probe', question),
   onObjects: on('objects'),
