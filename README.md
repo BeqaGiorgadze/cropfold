@@ -34,7 +34,8 @@ After that it updates itself: new versions download in the background, and a mes
 | Drawing | `X` | Cut out: circle or paint over an object, everything else turns transparent. `Alt` removes |
 | Drawing | `V`, `Delete` | Select and move a drawing, delete it |
 | Recording | `Alt+1` to `Alt+8` | Draw: arrow, line, box, circle, pen, highlighter, text, number. The same keys again, or `Alt+0`, give the mouse back |
-| Recording | `Alt+9` | Highlight an object: click it or drag a box, and the rest goes dim. Click it again to turn it off |
+| Recording | `Alt+9` | Highlight an object: click it or drag a box, and the rest goes dim. `Esc`, a right click or `Alt+9` turns it off |
+| Recording | right click, `Alt+Backspace` | Remove the last drawing. `Alt+Backspace` also works while you use the mouse |
 | Recording | `Alt+Shift+P`, `Alt+Delete` | Pause, remove all drawings |
 
 ## Recording

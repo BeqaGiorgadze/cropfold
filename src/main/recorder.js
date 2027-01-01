@@ -149,6 +149,11 @@ function setTool(tool) {
   if (r.tool === 'spot') objects.warm(); else objects.rest();
   draw({ do: 'tool', tool: r.tool }); tell({ do: 'tool', tool: r.tool });
 }
+/** From a shortcut or the bar: the same one again puts the tool down. For the highlight it turns the light off. */
+function pickTool(tool) {
+  if (tool === 'spot' && r?.lit) { draw({ do: 'dark' }); if (r.tool === 'spot') setTool(null); return; }
+  setTool(tool === r?.tool ? null : tool);
+}
 function stop() {
   if (!r) return Promise.resolve();
   if (!live()) { if (r.state !== 'finishing') close(); return Promise.resolve(); }
@@ -172,11 +177,11 @@ function close() {
   mine.over?.();
   app.changed();
 }
-const MORE = { 'Alt+Shift+P': () => tell({ do: 'pause' }), 'Alt+Delete': () => draw({ do: 'clear' }) };
+const MORE = { 'Alt+Shift+P': () => tell({ do: 'pause' }), 'Alt+Backspace': () => draw({ do: 'undo' }), 'Alt+Delete': () => draw({ do: 'clear' }) };
 function bindKeys() {
   if (!live()) return;
   const add = (k, fn) => { try { if (!globalShortcut.isRegistered(k)) globalShortcut.register(k, fn); } catch { /* taken by another app: the buttons still work */ } };
-  for (const [k, tool] of Object.entries(KEYS)) add(k, () => { if (tool !== r?.tool) setTool(tool); else setTool(null); });
+  for (const [k, tool] of Object.entries(KEYS)) add(k, () => pickTool(tool));
   for (const [k, fn] of Object.entries(MORE)) add(k, fn);
 }
 
@@ -227,7 +232,7 @@ ipcMain.on('rec:do', (e, what, v) => {
     app.note('record:', v); app.changed();
   }
   if (what === 'fail') { app.note('record failed:', v); close(); app.report('The recording stopped', new Error(v)); }
-  if (what === 'tool') setTool(v);
+  if (what === 'tool') pickTool(v);
   if (what === 'style') { settings.set({ tool: { ...settings.all().tool, ...v } }); draw({ do: 'style', ...v }); }
   if (what === 'undo' || what === 'clear') draw({ do: what });
   if (what === 'set') {
@@ -254,7 +259,7 @@ ipcMain.on('ink:do', (e, what, v) => {
   if (!r || !alive(r.ink) || r.ink.webContents !== e.sender) return;
   if (what === 'tool') setTool(v);
   if (what === 'stop') stop();
-  if (what === 'marks') tell({ do: 'marks', any: v });
+  if (what === 'marks') { r.lit = v.lit; tell({ do: 'marks', ...v }); }
   if (what === 'probe' && r.tool === 'spot') {
     const now = Date.now(), x = Math.round(r.phys.x + v.x), y = Math.round(r.phys.y + v.y);
     if (now - looked > 400) { looked = now; try { windows = native.listWindows(); } catch { windows = []; } }

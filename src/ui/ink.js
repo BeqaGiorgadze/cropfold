@@ -5,7 +5,7 @@ import { choose } from './lib/snap.js';
 
 const api = window.cropfold, $ = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d'), frame = $('frame'), count = $('count');
-let area = null, k = 1, typing = null, waiting = false;
+let area = null, k = 1, typing = null, told = '';
 let hot = null, mouse = null, probes = 0, held = null; // spotlight: the object under the pointer, and a drag that starts there
 let quiet = null, resting = false; // its outline is on the recording too, so it goes away once the pointer rests
 
@@ -28,6 +28,8 @@ const does = {
   style({ color, size }) { if (color) notes.color = color; if (size) notes.size = size; },
   undo() { typing?.finish(); notes.undo(); },
   clear() { typing?.finish(); if (notes.shapes.length) { notes.commit(); notes.shapes = []; paint(); } },
+  /** The highlight off, the other drawings stay. */
+  dark() { const rest = notes.shapes.filter((s) => s.type !== 'spot'); if (rest.length !== notes.shapes.length) { notes.commit(); notes.shapes = rest; } hot = null; paint(); },
   reset() { typing?.finish(); notes.reset(); paint(); },
   objects(m) {
     if (m.id !== probes || notes.tool !== 'spot') return;
@@ -44,6 +46,17 @@ api.onInk((m) => does[m.do](m));
 function inArea(r) {
   const x = Math.max(r.x, area.x), y = Math.max(r.y, area.y), w = Math.min(r.x + r.w, area.x + area.w) - x, h = Math.min(r.y + r.h, area.y + area.h) - y;
   return w > 8 && h > 8 ? { x, y, w, h } : null;
+}
+
+const lit = () => notes.shapes.some((s) => s.type === 'spot');
+/** Right click: takes away the highlight or the last drawing. With nothing left, it gives the mouse back. */
+function takeBack() {
+  if (typing) return typing.finish();
+  if (notes.draft) { notes.draft = held = null; return paint(); }
+  const last = notes.shapes.findLast((s) => s.type !== 'spot');
+  if (notes.tool === 'spot' && lit()) return does.dark();
+  if (notes.tool === 'spot' || !last) return api.ink('tool', null);
+  notes.commit(); notes.shapes = notes.shapes.filter((s) => s !== last); paint();
 }
 
 // ── painting
@@ -67,8 +80,8 @@ function paint() {
   notes.draw(ctx);
   if (notes.tool === 'spot' && hot && !resting && !notes.draft) { ctx.strokeStyle = notes.color; ctx.lineWidth = 2 * u; ctx.setLineDash([7 * u, 5 * u]); round(hot, 3 * u); ctx.stroke(); }
   ctx.restore();
-  const any = notes.shapes.length > 0;
-  if (any !== waiting) { waiting = any; api.ink('marks', any); }
+  const has = { any: notes.shapes.length > 0, lit: lit() }, state = JSON.stringify(has);
+  if (state !== told) { told = state; api.ink('marks', has); }
 }
 
 // ── pointer
@@ -83,7 +96,7 @@ function look() { // at most a few questions a second
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointerdown', (e) => {
   if (!area || !notes.tool) return;
-  if (e.button === 2) return api.ink('tool', null); // right click: back to the mouse
+  if (e.button === 2) return takeBack();
   if (e.button !== 0 || !inside(e)) return;
   if (typing) return typing.finish();
   document.body.setPointerCapture(e.pointerId);
@@ -119,6 +132,7 @@ addEventListener('pointerup', () => {
 
 addEventListener('keydown', (e) => {
   const c = e.code, ctrl = e.ctrlKey || e.metaKey, go = (fn) => { e.preventDefault(); fn(); };
+  if (c === 'Escape' && notes.tool === 'spot') return go(() => { does.dark(); api.ink('tool', null); });
   if (c === 'Escape' || (!ctrl && c === 'KeyV')) return go(() => api.ink('tool', null));
   if (ctrl && c === 'KeyZ') return go(() => (e.shiftKey ? notes.redo() : notes.undo()));
   if (ctrl && c === 'KeyY') return go(() => notes.redo());

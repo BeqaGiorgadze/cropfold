@@ -35,11 +35,20 @@ function face(b, on, what) {
   b.querySelector('svg')?.remove(); b.insertAdjacentHTML('afterbegin', icon(on ? b.dataset.on : b.dataset.off)); b.classList.toggle('off', !on);
   if (what) { b.dataset.say = `Turn ${what} ${on ? 'off' : 'on'}`; b.setAttribute('aria-label', b.dataset.say); } else b.setAttribute('aria-pressed', on);
 }
-let marks = false, warning = '';
+let marks = false, lit = false, warning = '';
+const SPOT = document.querySelector('[data-tool=spot]').dataset.say;
 function tip(text, bad) { $('tip').textContent = text || ''; $('tip').className = `${text ? 'on' : ''} ${bad ? 'bad' : ''}`; }
 function warn(text) { warning = text; tip(text, true); }
-document.addEventListener('pointerover', (e) => { const say = e.target.closest?.('[data-say]')?.dataset.say; if (say) tip(say); else tip(warning, true); });
-document.documentElement.addEventListener('pointerleave', () => tip(warning, true));
+/** With nothing pointed at: a warning, or how to take a drawing away. */
+function resting() {
+  if (warning) tip(warning, true);
+  else if (state !== 'recording' && state !== 'paused') tip('');
+  else if (tool === 'spot') tip(lit ? 'Esc or right click turns the highlight off' : 'Click an object, or drag a box');
+  else if (lit) tip('Alt+9 turns the highlight off');
+  else tip(tool ? (marks ? 'Right click removes the last one. Esc gives the mouse back' : 'Esc gives the mouse back') : '');
+}
+document.addEventListener('pointerover', (e) => { const say = e.target.closest?.('[data-say]')?.dataset.say; if (say) tip(say); else if (['recording', 'paused'].includes(state)) resting(); else tip(warning, true); });
+document.documentElement.addEventListener('pointerleave', () => { if (['recording', 'paused'].includes(state)) resting(); else tip(warning, true); });
 new ResizeObserver(() => { const b = $('wrap').getBoundingClientRect(); if (S) api.rec('size', { w: b.width, h: b.height }); }).observe($('wrap'));
 
 const time = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = (n) => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(Math.floor(s) % 60)}` : `${m}:${p(Math.floor(s) % 60)}`; };
@@ -52,7 +61,7 @@ document.addEventListener('click', async (e) => {
     const kind = d.menu === 'mic' ? 'audioinput' : 'videoinput';
     const devices = (await navigator.mediaDevices.enumerateDevices()).filter((v) => v.kind === kind && v.deviceId && !['default', 'communications'].includes(v.deviceId));
     api.rec('menu', { kind: d.menu, devices: devices.map((v, i) => ({ id: v.deviceId, label: v.label || `${d.menu} ${i + 1}` })) });
-  } else if (d.tool != null) { if ((d.tool || null) !== tool) api.rec('tool', d.tool || null); else if (tool) api.rec('tool', null); }
+  } else if (d.tool != null) { api.rec('tool', d.tool || null); }
   else if (d.color) { style.color = d.color; api.rec('style', { color: d.color }); show(); }
   else if (d.size && b.classList.contains('dot')) { style.size = +d.size; api.rec('style', { size: style.size }); show(); }
   else if (d.mute) { const g = take.gains[d.mute]; g.on = !g.on; g.node.gain.value = g.on ? 1 : 0; show(); }
@@ -80,8 +89,8 @@ api.onRec((m) => {
   if (m.do === 'choices') { const { say, ...rest } = m; delete rest.do; Object.assign(S, rest); if (say) warn(say); show(); }
   if (m.do === 'count') tip(`Starting in ${m.n}`);
   if (m.do === 'go') { tip(''); take.t0 = performance.now(); enter('recording'); }
-  if (m.do === 'tool') { tool = m.tool; show(); }
-  if (m.do === 'marks') { marks = m.any; show(); }
+  if (m.do === 'tool') { tool = m.tool; show(); resting(); }
+  if (m.do === 'marks') { marks = m.any; lit = m.lit; document.querySelector('[data-tool=spot]').dataset.say = lit ? 'Turn the highlight off  Alt+9' : SPOT; show(); resting(); }
   if (m.do === 'pause' || m.do === 'stop') commands[m.do]();
 });
 
