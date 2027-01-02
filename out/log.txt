@@ -1,0 +1,14 @@
+screen 1920 1080 1 10.0.26100
+edge {"x":67,"y":40,"width":986,"height":633,"title":"Try page","pid":8904,"hwnd":"66148"}
+opens  Screenshot / Copy screen / no area
+click Video  Video / Record screen / no area
+area  Video / Record / 980 × 627
+preview at 799,366
+after menu: still open true  Video / Record / 980 × 627
+picked with keys true  Video / Record / 980 × 627 "recCamera": true "recCameraId": "f6e121b57ca5724822d267504ba7604c2d4ac7a5d7e65522618e6be6
+Alt+Q  Screenshot / Copy / 980 × 627
+Alt+Shift+R  Video / Record / 980 × 627
+camera at "799,366"
+stopped
+Enter records the screen
+screenshot ok
