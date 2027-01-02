@@ -26,12 +26,18 @@ canvas#shot, canvas#ink { position: absolute; inset: 0; width: 100vw; height: 10
 #loupe small { display: block; padding: 3px 5px 5px; font: 500 11px/1.2 var(--ui); color: var(--bar-muted); }
 #hint { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); background: var(--bar); color: var(--bar-muted); padding: 9px 14px; border-radius: 9px; pointer-events: none; white-space: nowrap; display: flex; gap: 18px; }
 #hint kbd { font: 500 12px/1 var(--mono); color: var(--bar-ink); margin-right: 6px; }
-#modes { position: absolute; z-index: 20; left: 50%; bottom: 82px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 12px; background: var(--bar); color: var(--bar-muted); box-shadow: 0 6px 24px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.07); cursor: default; }
-#modes button { height: 38px; padding: 0 16px 0 13px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 14px; font-weight: 600; }
-#modes button:hover { background: var(--bar-well); color: var(--bar-ink); }
+#bar { position: absolute; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--bar-ink); cursor: default; pointer-events: none; }
+#bar .row { pointer-events: auto; }
+#bar.down #styleRow { order: 1; } /* below the tools when the bar hangs under the area, so nothing jumps */
+#modes { gap: 4px; }
+#modes button { padding: 0 14px 0 11px; font-weight: 600; color: var(--bar-muted); }
+#modes button:hover { color: var(--bar-ink); }
 #modes button.on { background: var(--accent-fill); color: #fff; }
-#bar { position: absolute; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; color: var(--bar-ink); cursor: default; }
-#bar.flip { flex-direction: column-reverse; }
+#hotbar { display: grid; justify-items: center; } #hotbar > * { grid-area: 1 / 1; } #hotbar > .away { visibility: hidden; pointer-events: none; } /* both take their room, so switching moves nothing */
+#recordRow button.slim { min-width: 20px; margin-left: -4px; color: var(--bar-muted); } #recordRow button.off { color: var(--bar-muted); }
+#recordRow .main i { width: 11px; height: 11px; border-radius: 50%; background: #fff; }
+#say { padding: 6px 11px; border-radius: 7px; background: #FFD60A; color: #1B0B36; white-space: nowrap; }
+#cam { position: absolute; z-index: 15; cursor: grab; }
 .row { display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 11px; background: var(--bar); box-shadow: 0 6px 24px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.07); }
 .row span { display: flex; gap: 2px; align-items: center; }
 .row u { width: 1px; height: 20px; background: var(--bar-line); margin: 0 5px; }

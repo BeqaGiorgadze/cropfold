@@ -12,10 +12,13 @@
 <div id="dims" hidden></div>
 <div id="loupe" hidden><canvas width="132" height="132"></canvas><p><i></i><span></span></p><small></small></div>
 <div id="hint" hidden></div>
-<div id="modes" role="group" aria-label="What to capture" hidden><button data-mode="shot" data-icon="camera">Screenshot</button><button data-mode="record" data-icon="video">Video</button></div>
+<canvas id="cam" hidden></canvas>
 <div id="bar" hidden>
+  <p id="say" role="status" hidden></p>
   <div class="row style" id="styleRow" hidden><span id="colors"></span><u id="styleGap"></u><span id="sizes"></span><span id="cutOpts" hidden><em id="cutSay" role="status"></em><button data-cut="keep" data-icon="brush" class="wide">Keep</button><button data-cut="remove" data-icon="eraser" class="wide">Remove</button><button data-cut="reset" class="wide">Start over</button></span></div>
-  <div class="row">
+  <div class="row" id="modes" role="group" aria-label="What to capture"><button data-mode="shot" data-icon="camera">Screenshot</button><button data-mode="record" data-icon="video">Video</button></div>
+  <div id="hotbar">
+  <div class="row" id="shotRow">
     <span id="tools">
       <button data-tool="select" data-icon="select" data-tip="Select and move  V"></button>
       <button data-tool="arrow" data-icon="arrow" data-tip="Arrow  A"></button>
@@ -33,9 +36,15 @@
     </span><u></u>
     <button data-act="path" data-icon="path" data-tip="Copy file path  Ctrl+Shift+C"></button>
     <button data-act="pin" data-icon="pin" data-tip="Pin on screen  Ctrl+P"></button>
-    <button data-act="record" data-icon="video" data-tip="Record this area"></button>
     <button data-act="save" data-icon="save" data-tip="Save  Ctrl+S"></button>
-    <button data-act="copy" data-icon="copy" data-tip="Copy  Enter" class="wide main">Copy</button>
+    <button data-act="copy" data-icon="copy" data-tip="Copy  Enter" class="wide main"><span>Copy</span></button>
+  </div>
+  <div class="row" id="recordRow">
+    <button data-rec="recMic" data-on="mic" data-off="micOff" class="wide">Microphone</button><button data-menu="mic" class="slim" data-icon="more" data-size="14" data-tip="Choose a microphone"></button>
+    <button data-rec="recSound" data-on="sound" data-off="soundOff" class="wide">Computer sound</button>
+    <button data-rec="recCamera" data-on="video" data-off="videoOff" class="wide">Camera</button><button data-menu="camera" class="slim" data-icon="more" data-size="14" data-tip="Choose a camera"></button><u></u>
+    <button data-act="record" class="wide main" data-tip="Start recording  Enter"><i></i><span>Record</span></button>
+  </div>
   </div>
 </div>
 <script type="module" src="overlay.js"></script></body></html>

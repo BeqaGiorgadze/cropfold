@@ -1,12 +1,13 @@
 import { Annotator, COLORS, TOOL_KEYS, typeText, drawShapes, boundsOf, strokeOf } from './lib/annotate.js';
 import { Cutout, drawPreview, drawMark } from './lib/cutout.js';
 import { Edges, choose, same } from './lib/snap.js';
-import { fillIcons } from './lib/icons.js';
+import { Camera, devices, CAMERA_FAILED } from './lib/camera.js';
+import { icon, fillIcons } from './lib/icons.js';
 
 const api = window.cropfold, $ = (id) => document.getElementById(id);
 const shot = $('shot'), ink = $('ink'), ictx = ink.getContext('2d');
 const shades = { t: $('sT'), l: $('sL'), r: $('sR'), b: $('sB') };
-const selEl = $('sel'), hoverEl = $('hover'), dims = $('dims'), loupe = $('loupe'), hint = $('hint'), bar = $('bar'), modes = $('modes');
+const selEl = $('sel'), hoverEl = $('hover'), dims = $('dims'), loupe = $('loupe'), hint = $('hint'), bar = $('bar'), modes = $('modes'), camEl = $('cam');
 const lens = loupe.querySelector('canvas').getContext('2d');
 
 let S = null;        // current capture
@@ -59,22 +60,66 @@ api.onShown((id) => {
   requestAnimationFrame(() => requestAnimationFrame(() => api.ready(id)));
 });
 api.onReset((keepShot) => {
+  filming(false); camAt = null; say('');
   sel = null; hot = null; drag = null; typing = null; notes.reset(); dropCut(); dropSnap(); setTool(null);
   for (const t of document.querySelectorAll('.type-here')) t.remove();
   if (keepShot && S) { S.active = false; layout(); return; }
   // Drop the big buffers while idle.
   S = null; pixels = null; busy = false; shot.width = shot.height = ink.width = ink.height = 1;
-  for (const el of [selEl, hoverEl, dims, loupe, hint, bar, modes]) el.hidden = true;
+  for (const el of [selEl, hoverEl, dims, loupe, hint, bar]) el.hidden = true;
 });
 
-// ── picking what to record goes straight on; there is nothing to draw on yet
+// ── Screenshot or Video: the switch on top, the chosen one's tools under it
 
 const recording = () => S?.mode === 'record';
-const atOnce = () => S.instantCopy || recording();
+const atOnce = () => S.instantCopy && !recording() && !drawing();
 const usual = () => (recording() ? 'record' : 'copy');
-const swap = (mode) => { if (S && !sel && !drag && S.canRecord && mode !== S.mode) api.setMode(mode); };
-api.onMode((mode) => { if (!S) return; S.mode = mode; layout(); });
-modes.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { swap(b.dataset.mode); b.blur(); } });
+function swap(mode) {
+  if (!S || drag || busy || !S.canRecord || mode === S.mode) return;
+  if (typing) typing.finish();
+  api.setMode(mode);
+}
+api.onMode((mode) => { if (!S) return; S.mode = mode; say(''); setTool(null); findHot(); paintInk(); layout(); }); // drawings wait under Screenshot
+api.onChoices((rec) => { if (S) { S.rec = rec; layout(); } });
+api.onGo(() => { if (S && sel && !drag && recording()) finish('record'); }); // the recording shortcut, pressed again
+function say(text) { $('say').textContent = text; $('say').hidden = !text; }
+function faceBar() {
+  const film = recording();
+  modes.hidden = !S.canRecord;
+  for (const b of modes.children) { const on = b.dataset.mode === S.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  $('shotRow').classList.toggle('away', film); $('recordRow').classList.toggle('away', !film);
+  for (const b of bar.querySelectorAll('[data-rec]')) {
+    const on = !!S.rec[b.dataset.rec]; if (b.dataset.is === String(on)) continue;
+    b.dataset.is = on; b.querySelector('svg')?.remove(); b.insertAdjacentHTML('afterbegin', icon(on ? b.dataset.on : b.dataset.off)); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on);
+  }
+  const all = sel ? '' : ' screen';
+  bar.querySelector('[data-act=copy] span').textContent = `Copy${all}`; bar.querySelector('[data-act=record] span').textContent = `Record${all}`;
+  filming(film && S.rec.recCamera && !!sel && !busy);
+}
+
+// The camera, where it will be in the video. Drag it to another place.
+const camera = new Camera(camEl, () => { say(CAMERA_FAILED); api.include({ recCamera: false }); });
+let camOn = null, camAt = null; // camAt: how far from the area's left and bottom edge
+function filming(on) {
+  const id = on ? `on ${S.rec.recCameraId}` : null;
+  camEl.hidden = !on || drag?.kind === 'new';
+  if (on) placeCam();
+  if (id === camOn) return;
+  camOn = id;
+  if (on) camera.start(S.rec.recCameraId); else camera.stop();
+}
+function placeCam() {
+  const size = clamp(css(sel.h) * 0.36, 96, 220) - 12, low = css(sel.y + sel.h), at = camAt || { x: 26, y: 26 }; // the same size and place as in recorder.js
+  const x = clamp(css(sel.x) + at.x, css(sel.x), Math.max(css(sel.x), css(sel.x + sel.w) - size)), y = clamp(low - at.y - size, css(sel.y), Math.max(css(sel.y), low - size));
+  Object.assign(camEl.style, { width: `${size}px`, height: `${size}px`, left: `${x}px`, top: `${y}px` });
+}
+camEl.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  camEl.setPointerCapture(e.pointerId);
+  const from = { x: e.clientX - camEl.offsetLeft, y: e.clientY - camEl.offsetTop };
+  camEl.onpointermove = (m) => { if (!sel) return; camAt = { x: m.clientX - from.x - css(sel.x), y: css(sel.y + sel.h) - (m.clientY - from.y) - camEl.offsetHeight }; placeCam(); };
+  camEl.onpointerup = camEl.onpointercancel = () => { camEl.onpointermove = null; };
+});
 
 // ── geometry
 
@@ -139,12 +184,10 @@ function layout() {
     dims.style.left = `${clamp(css(r.x) + 9, 9, W - 110)}px`; dims.style.top = `${dy < 4 ? css(r.y) + 8 : dy}px`;
   }
   const making = drag && drag.kind !== 'draw' && drag.kind !== 'cut';
-  bar.hidden = picking || !!making || busy;
+  bar.hidden = !!making || busy || (picking && !S.active);
+  faceBar();
   if (!bar.hidden) placeBar();
   hint.hidden = !(picking && S.active && !drag);
-  modes.hidden = hint.hidden || busy || !S.canRecord;
-  for (const b of modes.children) { const on = b.dataset.mode === S.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
-  document.querySelector('[data-act=record]').hidden = !S.canRecord;
   const now = `${snap} ${S.mode} ${S.canRecord}`, tab = S.canRecord ? [['Tab', recording() ? 'screenshot' : 'video']] : [];
   if (!hint.hidden && hint.dataset.snap !== now) {
     hint.dataset.snap = now;
@@ -158,19 +201,22 @@ function layout() {
 function place(el, x, y, w, h) { el.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(0, w)}px;height:${Math.max(0, h)}px`; }
 
 function placeBar() {
-  const W = innerWidth, H = innerHeight, bw = bar.offsetWidth, rowH = 44, bh = 44 + 6 + 38;
-  const x = clamp(css(sel.x + sel.w) - bw, 8, W - bw - 8);
-  const below = css(sel.y + sel.h) + 14, above = css(sel.y) - 14;
-  let top, flip = true, up = false;                       // flip: main row nearest the selection
-  if (below + bh < H - 4) top = below;
-  else if (above - bh > 4) { top = above - (bar.offsetHeight || rowH); flip = false; up = true; }
-  else { top = H - (bar.offsetHeight || rowH) - 18; flip = false; up = true; }
-  bar.classList.toggle('flip', flip); bar.classList.toggle('tips-up', up);
-  bar.style.left = `${x}px`; bar.style.top = `${top}px`;
+  const W = innerWidth, H = innerHeight, bw = bar.offsetWidth, bh = bar.offsetHeight, most = 44 * 2 + 6 + 44; // with the colours
+  let x = W / 2, top, down = false;                       // down: the bar hangs under the area
+  if (!sel) top = H - 84 - bh;
+  else {
+    x = css(sel.x + sel.w / 2);
+    const below = css(sel.y + sel.h) + 14, above = css(sel.y) - 14;
+    if (below + most < H - 4) { top = below; down = true; }
+    else if (above - most > 4) top = above - bh;
+    else top = H - bh - 18;
+  }
+  bar.classList.toggle('down', down); bar.classList.toggle('tips-up', !down);
+  bar.style.left = `${clamp(x - bw / 2, 8, Math.max(8, W - bw - 8))}px`; bar.style.top = `${top}px`;
 }
 
 function drawLoupe() {
-  const show = S?.active && !modes.matches(':hover') && ((!sel && !busy) || drag?.kind === 'new' || drag?.kind === 'size');
+  const show = S?.active && !bar.querySelector('.row:hover') && ((!sel && !busy) || drag?.kind === 'new' || drag?.kind === 'size');
   loupe.hidden = !show;
   if (!show) return;
   const px = clamp(Math.floor(mouse.x * k), 0, S.width - 1), py = clamp(Math.floor(mouse.y * k), 0, S.height - 1), n = 11, c = 132 / n;
@@ -188,7 +234,7 @@ const hexAt = (x, y) => { const v = pixels[y * S.width + x]; return '#' + [v & 2
 
 function paintInk() {
   ictx.clearRect(0, 0, ink.width, ink.height);
-  if (sel) { ictx.save(); ictx.beginPath(); ictx.rect(sel.x, sel.y, sel.w, sel.h); ictx.clip();
+  if (sel && !recording()) { ictx.save(); ictx.beginPath(); ictx.rect(sel.x, sel.y, sel.w, sel.h); ictx.clip();
     if (cutRect && cut.result) drawPreview(ictx, cutImage, cut.result, cutRect, k);
     notes.draw(ictx);
     if (cutRect) { ictx.translate(cutRect.x, cutRect.y); if (cut.busy && !cut.result) cut.marks.forEach((m) => drawMark(ictx, m)); if (cutDraft) drawMark(ictx, cutDraft); }
@@ -199,7 +245,7 @@ function paintInk() {
 
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointerdown', (e) => {
-  if (!S || busy || e.target.closest?.('#bar, #modes')) return;
+  if (!S || busy || e.target.closest?.('#bar, #cam')) return;
   mouse = { x: e.clientX, y: e.clientY };
   if (e.button === 2) { if (sel) { sel = null; notes.reset(); dropCut(); setTool(null); findHot(); paintInk(); layout(); } else api.cancel(); return; }
   if (e.button !== 0) return;
@@ -212,7 +258,7 @@ addEventListener('pointerdown', (e) => {
     drag = { kind: 'cut' };
     cutDraft = { remove: removing || e.altKey, r: brush * k, pts: [[p.x - cutRect.x, p.y - cutRect.y]] }; paintInk();
   } else if (sel && drawing() && inside(p)) { drag = { kind: 'draw' }; notes.down(p); if (notes.tool === 'text') drag = null; }
-  else if (sel && inside(p) && grab(p)) drag = { kind: 'draw' };                 // picked up a drawing
+  else if (sel && !recording() && inside(p) && grab(p)) drag = { kind: 'draw' };                 // picked up a drawing
   else if (sel && inside(p) && !cutRect) drag = { kind: 'move', from: { ...sel }, at: p };
   else { if (notes.shapes.length || cutRect) return; drag = { kind: 'press', at: p }; } // don't lose drawings to a stray click
   layout();
@@ -259,9 +305,10 @@ addEventListener('pointerup', (e) => {
   if (was.kind === 'new') { if (sel.w < 3 || sel.h < 3) { sel = null; findHot(); } else if (atOnce()) return void finish(usual()); }
   if (was.kind === 'cut') { const m = cutDraft; cutDraft = null; if (m) cut.setMarks([...cut.marks, m]); }
   if (was.kind === 'draw') notes.up();
+  startCut();
   layout();
 });
-addEventListener('dblclick', (e) => { if (sel && !drawing() && !notes.selected && !e.target.closest('#bar') && inside(toPx(e))) finish('copy'); });
+addEventListener('dblclick', (e) => { if (sel && !recording() && !drawing() && !notes.selected && !e.target.closest('#bar') && inside(toPx(e))) finish('copy'); });
 addEventListener('wheel', (e) => {
   if (!S || !snap || sel || drag || !picks || busy || !e.deltaY) return;
   const at = clamp(picks.at + (e.deltaY < 0 ? 1 : -1), 0, picks.steps.length - 1), win = { window: hot.window };
@@ -273,17 +320,21 @@ addEventListener('wheel', (e) => { if (notes.tool === 'cutout') { brush = clamp(
 
 const drawing = () => notes.tool !== 'select';
 
+/** Cut out works on a fixed area. It can be chosen before there is one. */
+function startCut() {
+  if (!sel || notes.tool !== 'cutout' || cutRect) return;
+  cutRect = { x: Math.round(sel.x), y: Math.round(sel.y), w: Math.max(1, Math.round(sel.w)), h: Math.max(1, Math.round(sel.h)) };
+  sel = { ...sel, ...cutRect };
+  cutImage = document.createElement('canvas'); cutImage.width = cutRect.w; cutImage.height = cutRect.h;
+  cutImage.getContext('2d').drawImage(shot, cutRect.x, cutRect.y, cutRect.w, cutRect.h, 0, 0, cutRect.w, cutRect.h);
+  cut.setImage(cutImage);
+}
 function setTool(t) {
   notes.tool = !t || notes.tool === t ? 'select' : t;
   notes.selected = null;
   for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === notes.tool);
-  if (sel && notes.tool === 'cutout' && !cutRect) {
-    cutRect = { x: Math.round(sel.x), y: Math.round(sel.y), w: Math.max(1, Math.round(sel.w)), h: Math.max(1, Math.round(sel.h)) };
-    sel = { ...sel, ...cutRect };
-    cutImage = document.createElement('canvas'); cutImage.width = cutRect.w; cutImage.height = cutRect.h;
-    cutImage.getContext('2d').drawImage(shot, cutRect.x, cutRect.y, cutRect.w, cutRect.h, 0, 0, cutRect.w, cutRect.h);
-    cut.setImage(cutImage);
-  } else if (notes.tool !== 'cutout' && cutRect && !cut.marks.length) dropCut(); // nothing marked: free the edges again
+  if (notes.tool === 'cutout') startCut();
+  else if (cutRect && !cut.marks.length) dropCut(); // nothing marked: free the edges again
   if (S) { paintInk(); syncBar(); layout(); }
 }
 /** Colours and sizes show while drawing, or when a drawing is selected. */
@@ -303,7 +354,7 @@ function syncBar() {
 function markStyle() {
   const from = notes.selected || notes;
   for (const b of document.querySelectorAll('[data-color]')) b.classList.toggle('on', b.dataset.color === from.color);
-  for (const b of document.querySelectorAll('[data-size]')) b.classList.toggle('on', +b.dataset.size === from.size);
+  for (const b of document.querySelectorAll('#sizes [data-size]')) b.classList.toggle('on', +b.dataset.size === from.size);
 }
 function undo() { if (notes.tool === 'cutout' && cut.marks.length) cut.setMarks(cut.marks.slice(0, -1)); else notes.undo(); }
 function restyle(p) { notes.restyle(p); markStyle(); }
@@ -314,10 +365,13 @@ bar.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || busy) return;
   if (typing) typing.finish();
   if (b.dataset.tool) setTool(b.dataset.tool);
+  else if (b.dataset.menu) devices(b.dataset.menu).then((list) => api.pickDevice({ kind: b.dataset.menu, devices: list }));
   else if (b.dataset.color) restyle({ color: b.dataset.color });
   else if (b.dataset.size) restyle({ size: +b.dataset.size });
   else if (b.dataset.cut === 'reset') { removing = false; cut.setMarks([]); }
   else if (b.dataset.cut) { removing = b.dataset.cut === 'remove'; syncBar(); }
+  else if (b.dataset.mode) swap(b.dataset.mode);
+  else if (b.dataset.rec) { say(''); api.include({ [b.dataset.rec]: !S.rec[b.dataset.rec] }); }
   else if (b.dataset.act === 'undo') undo();
   else if (b.dataset.act === 'redo') notes.redo();
   else if (b.dataset.act) finish(b.dataset.act);
@@ -335,14 +389,14 @@ addEventListener('keydown', (e) => {
   const c = e.code, ctrl = e.ctrlKey || e.metaKey;
   const go = (fn) => { e.preventDefault(); fn(); };
   if (c === 'Enter' || c === 'NumpadEnter') return go(() => { if (!sel) sel = { ...full(), window: null }; finish(usual()); });
-  if (ctrl && c === 'KeyA') return go(() => { sel = { ...full(), window: null }; if (recording()) finish('record'); else layout(); });
+  if (ctrl && c === 'KeyA') return go(() => { sel = { ...full(), window: null }; layout(); });
+  if (c === 'Tab') return go(() => swap(recording() ? 'shot' : 'record'));
   if (!sel) {
-    if (c === 'Tab') return go(() => swap(recording() ? 'shot' : 'record'));
     if (c === 'KeyC') return go(() => { const h = hexAt(clamp(Math.floor(mouse.x * k), 0, S.width - 1), clamp(Math.floor(mouse.y * k), 0, S.height - 1)); api.copyText(h); copied = h; drawLoupe(); });
-    if (c === 'KeyL' && S.lastArea) return go(() => { sel = fit(S.lastArea); if (sel.w < 3 || sel.h < 3) { sel = null; return; } sel.window = windowFor(sel); if (recording()) finish('record'); else layout(); });
+    if (c === 'KeyL' && S.lastArea) return go(() => { sel = fit(S.lastArea); if (sel.w < 3 || sel.h < 3) { sel = null; return; } sel.window = windowFor(sel); startCut(); layout(); });
     return;
   }
-  if (ctrl) {
+  if (ctrl && !recording()) {
     if (c === 'KeyC') return go(() => finish(e.shiftKey ? 'path' : 'copy'));
     if (c === 'KeyS') return go(() => finish('save'));
     if (c === 'KeyP') return go(() => finish('pin'));
@@ -357,7 +411,7 @@ addEventListener('keydown', (e) => {
     else { sel.x = clamp(sel.x + dx, 0, S.width - sel.w); sel.y = clamp(sel.y + dy, 0, S.height - sel.h); }
     paintInk(); layout();
   });
-  if (ctrl || e.altKey) return;
+  if (ctrl || e.altKey || recording()) return;
   if (c === 'KeyV') return go(() => setTool('select'));
   if (c === 'Delete' || c === 'Backspace') return go(() => notes.remove());
   if (TOOL_KEYS[c]) return go(() => setTool(TOOL_KEYS[c]));
@@ -374,13 +428,15 @@ function trimTo(b, r) {
 }
 const toPng = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? b.arrayBuffer().then(ok, no) : no(new Error('The picture is too large to export.'))), 'image/png'));
 async function finish(action) {
-  if (!sel || busy) return;
+  if (busy || !S) return;
+  sel ||= { ...full(), window: null }; // nothing picked: the whole screen
   if (typing) typing.finish();
+  const cam = camEl.hidden ? null : { x: camEl.offsetLeft - 6, y: camEl.offsetTop - 6 }; // read before the preview goes away
   busy = true; layout();
   try {
     let r = { x: Math.round(sel.x), y: Math.round(sel.y), w: Math.max(1, Math.round(sel.w)), h: Math.max(1, Math.round(sel.h)) };
     const area = r, mine = S;
-    if (action === 'record') { api.finish({ action, rect: r, window: sel.window ?? null }); return; }
+    if (action === 'record') { api.finish({ action, rect: r, cam, window: sel.window ?? null }); return; }
     let object = null;
     if (hasCut()) {
       await cut.done();
