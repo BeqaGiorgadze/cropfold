@@ -354,7 +354,7 @@ function syncBar() {
 function markStyle() {
   const from = notes.selected || notes;
   for (const b of document.querySelectorAll('[data-color]')) b.classList.toggle('on', b.dataset.color === from.color);
-  for (const b of document.querySelectorAll('[data-size]')) b.classList.toggle('on', +b.dataset.size === from.size);
+  for (const b of document.querySelectorAll('#sizes [data-size]')) b.classList.toggle('on', +b.dataset.size === from.size);
 }
 function undo() { if (notes.tool === 'cutout' && cut.marks.length) cut.setMarks(cut.marks.slice(0, -1)); else notes.undo(); }
 function restyle(p) { notes.restyle(p); markStyle(); }
@@ -365,13 +365,13 @@ bar.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || busy) return;
   if (typing) typing.finish();
   if (b.dataset.tool) setTool(b.dataset.tool);
+  else if (b.dataset.menu) devices(b.dataset.menu).then((list) => api.pickDevice({ kind: b.dataset.menu, devices: list }));
   else if (b.dataset.color) restyle({ color: b.dataset.color });
   else if (b.dataset.size) restyle({ size: +b.dataset.size });
   else if (b.dataset.cut === 'reset') { removing = false; cut.setMarks([]); }
   else if (b.dataset.cut) { removing = b.dataset.cut === 'remove'; syncBar(); }
   else if (b.dataset.mode) swap(b.dataset.mode);
   else if (b.dataset.rec) { say(''); api.include({ [b.dataset.rec]: !S.rec[b.dataset.rec] }); }
-  else if (b.dataset.menu) devices(b.dataset.menu).then((list) => api.pickDevice({ kind: b.dataset.menu, devices: list }));
   else if (b.dataset.act === 'undo') undo();
   else if (b.dataset.act === 'redo') notes.redo();
   else if (b.dataset.act) finish(b.dataset.act);

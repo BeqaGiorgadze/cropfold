@@ -3,7 +3,7 @@ const console={log:(...a)=>fs.appendFileSync(path.join(root,'out','log.txt'),a.j
 module.exports=async function(){
 const z=ms=>new Promise(r=>setTimeout(r,ms)),out=path.join(root,'out');fs.mkdirSync(out,{recursive:true});
 const u=koffi.load('user32.dll'),pos=u.func('bool SetCursorPos(int,int)'),me=u.func('void mouse_event(uint32_t,uint32_t,uint32_t,uint32_t,uintptr_t)'),kb=u.func('void keybd_event(uint8_t,uint8_t,uint32_t,uintptr_t)');
-const sc=u.func('uint32_t MapVirtualKeyW(uint32_t,uint32_t)');const VK={q:81,alt:18,shift:16,ctrl:17,r:82,l:76,s:83,esc:27,enter:13,p:80,del:46};const vk=k=>VK[k]??k.toUpperCase().charCodeAt(0);
+const sc=u.func('uint32_t MapVirtualKeyW(uint32_t,uint32_t)');const VK={q:81,alt:18,shift:16,ctrl:17,r:82,l:76,s:83,esc:27,down:40,enter:13,p:80,del:46};const vk=k=>VK[k]??k.toUpperCase().charCodeAt(0);
 const key=async c=>{const a=c.split('+').map(vk);for(const k of a)kb(k,sc(k,0),0,0);await z(40);for(const k of a.reverse())kb(k,sc(k,0),2,0);await z(250)};
 const down=()=>me(2,0,0,0,0),up=()=>me(4,0,0,0,0),move=async(x,y)=>{pos(x,y);me(1,0,0,0,0);await z(40)};
 const click=async(x,y)=>{await move(x,y);down();await z(40);up();await z(200)};
@@ -33,7 +33,7 @@ await key('alt+q');await until(()=>shown('overlay'));await z(500);console.log('o
 await ovClick('[data-mode=record]');console.log('click Video',await face());await shot('2-video');
 await drag([e.x+2,e.y+2],[e.x+e.width-4,e.y+e.height-4]);console.log('area',await face());
 await ovClick('[data-rec=recCamera]');await z(1500);await drag([e.x+90,e.y+e.height-90],[e.x+800,e.y+480]);await shot('3-camera');console.log('preview at',await win('overlay').evaluate(()=>{const c=document.getElementById('cam');return [c.offsetLeft-6,c.offsetTop-6].join()}));
-await ovClick('[data-menu=mic]');await z(700);await shot('4-menu');await key('esc');await z(400);console.log('after menu: still open',await shown('overlay'),await face());
+await ovClick('[data-menu=mic]');await z(700);await shot('4-menu');await key('esc');await z(400);console.log('after menu: still open',await shown('overlay'),await face());await ovClick('[data-menu=camera]');await z(600);await key('down');await key('down');await key('enter');await z(900);console.log('picked with keys',await shown('overlay'),await face(),fs.readFileSync(path.join(ud,'settings.json'),'utf8').match(/"recCamera(Id)?":[^,}]+/g).join(' ').slice(0,90));
 await key('alt+q');await z(400);console.log('Alt+Q',await face());await key('alt+shift+r');await z(400);console.log('Alt+Shift+R',await face());await shot('5-again');
 await ovClick('[data-act=record]');await until(running,12000);await z(1800);await shot('6-recording');console.log('camera at',JSON.stringify(win('cam').getBounds?win('cam').getBounds():await win('cam').evaluate(()=>[screenX,screenY].join())));
 await key('alt+shift+r');await until(()=>shown('thumb'),15000);await z(500);console.log('stopped');await win('thumb').evaluate(()=>window.cropfold.thumbAction('close'));
