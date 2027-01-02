@@ -1,6 +1,7 @@
 // The recording controls, and the recording itself: takes the live screen, cuts
 // out the area, mixes the sound and writes an MP4 to disk as it goes.
 import { COLORS } from './lib/annotate.js';
+import { devices } from './lib/camera.js';
 import { icon, fillIcons } from './lib/icons.js';
 import { Output, StreamTarget, NullTarget, Mp4OutputFormat, CanvasSource, AudioSampleSource, AudioSample, canEncodeVideo, canEncodeAudio } from './vendor/mediabunny.min.mjs';
 
@@ -58,9 +59,7 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset;
   if (d.set) { warning = ''; tip(''); api.rec('set', { [d.set]: !S[d.set] }); }
   else if (d.menu) {
-    const kind = d.menu === 'mic' ? 'audioinput' : 'videoinput';
-    const devices = (await navigator.mediaDevices.enumerateDevices()).filter((v) => v.kind === kind && v.deviceId && !['default', 'communications'].includes(v.deviceId));
-    api.rec('menu', { kind: d.menu, devices: devices.map((v, i) => ({ id: v.deviceId, label: v.label || `${d.menu} ${i + 1}` })) });
+    api.rec('menu', { kind: d.menu, devices: await devices(d.menu) });
   } else if (d.tool != null) { api.rec('tool', d.tool || null); }
   else if (d.color) { style.color = d.color; api.rec('style', { color: d.color }); show(); }
   else if (d.size && b.classList.contains('dot')) { style.size = +d.size; api.rec('style', { size: style.size }); show(); }
@@ -85,6 +84,7 @@ api.onRec((m) => {
     api.rec('style', style);
     show(); $('wrap').getBoundingClientRect(); const b = $('wrap').getBoundingClientRect(); api.rec('size', { w: b.width, h: b.height });
     encoder = pickEncoder(); encoder.catch(() => {});
+    api.rec('loaded');
   }
   if (m.do === 'choices') { const { say, ...rest } = m; delete rest.do; Object.assign(S, rest); if (say) warn(say); show(); }
   if (m.do === 'count') tip(`Starting in ${m.n}`);

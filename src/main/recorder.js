@@ -58,10 +58,10 @@ function shape(rect, phys) {
 
 const shared = { frame: false, transparent: true, resizable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, thickFrame: false, roundedCorners: false, show: false, minimizable: false, maximizable: false, fullscreenable: false };
 
-async function open(display, rect, label) {
+async function open(display, rect, label, { go = false, cam = null } = {}) {
   if (r) return;
   const phys = app.physicalBounds(display), area = shape(rect, phys), k = phys.width / display.bounds.width;
-  const mine = r = { state: 'setup', display, phys, area, k, label, tool: null, at: 0, moved: null };
+  const mine = r = { state: 'setup', display, phys, area, k, label, tool: null, moved: null, go, spot: cam };
   const full = area.w >= phys.width - 1 && area.h >= phys.height - 1;
   app.note('record: setting up', `${area.w}x${area.h}`);
 
@@ -90,6 +90,7 @@ async function open(display, rect, label) {
   app.changed();
 }
 const choices = () => Object.fromEntries(SAVED.map((k) => [k, settings.all()[k]]));
+const choose = (v) => settings.set(Object.fromEntries(Object.entries(v).filter(([k]) => SAVED.includes(k))));
 const tell = (m) => { if (alive(r?.bar)) r.bar.webContents.send('rec', m); };
 const draw = (m) => { if (alive(r?.ink)) r.ink.webContents.send('ink', m); };
 
@@ -114,7 +115,7 @@ function camera(on) {
   const { area, k, display } = r, size = Math.round(Math.max(96, Math.min(220, (area.h / k) * 0.36)));
   const cam = r.cam = new BrowserWindow({
     ...shared, width: size, height: size, parent: r.ink, title: 'Cropfold camera', webPreferences: app.webPreferences,
-    x: Math.round(display.bounds.x + area.x / k + 20), y: Math.round(display.bounds.y + (area.y + area.h) / k - size - 20),
+    x: Math.round(display.bounds.x + (r.spot?.x ?? area.x / k + 20)), y: Math.round(display.bounds.y + (r.spot?.y ?? (area.y + area.h) / k - size - 20)),
   });
   cam.setAlwaysOnTop(true, 'screen-saver');
   app.lockDown(cam);
@@ -218,6 +219,7 @@ ipcMain.handle('rec:done', async (e, info) => {
 ipcMain.on('rec:do', (e, what, v) => {
   const mine = fromBar(e); if (!mine) return;
   if (what === 'size') placeBar(v.w, v.h);
+  if (what === 'loaded' && mine.go) begin();
   if (what === 'begin') begin();
   if (what === 'close') { app.note('record: closed without a video'); close(); }
   if (what === 'area') { close(); app.pick(); }
@@ -236,21 +238,21 @@ ipcMain.on('rec:do', (e, what, v) => {
   if (what === 'style') { settings.set({ tool: { ...settings.all().tool, ...v } }); draw({ do: 'style', ...v }); }
   if (what === 'undo' || what === 'clear') draw({ do: what });
   if (what === 'set') {
-    settings.set(Object.fromEntries(Object.entries(v).filter(([k]) => SAVED.includes(k))));
+    choose(v);
     if ('recCamera' in v || 'recCameraId' in v) camera(settings.all().recCamera);
     tell({ do: 'choices', ...choices() });
   }
-  if (what === 'menu') { // which microphone or camera
-    const key = v.kind === 'mic' ? 'recMicId' : 'recCameraId', on = v.kind === 'mic' ? 'recMic' : 'recCamera', now = settings.all()[key];
-    const items = [{ id: '', label: 'Windows default' }, ...v.devices];
-    Menu.buildFromTemplate(items.map((d) => ({ label: d.label, type: 'radio', checked: d.id === now, click: () => {
-      settings.set({ [key]: d.id, [on]: true });
-      if (v.kind === 'camera') camera(true);
-      tell({ do: 'choices', ...choices() });
-    } }))).popup({ window: mine.bar });
-  }
+  if (what === 'menu') deviceMenu(mine.bar, v, () => { if (mine !== r) return; if (v.kind === 'camera') camera(true); tell({ do: 'choices', ...choices() }); });
 });
 ipcMain.on('cam:fail', (_e, why) => { if (r) { app.note('record: camera', why); settings.set({ recCamera: false }); camera(false); tell({ do: 'choices', ...choices(), say: 'The camera did not start. Another app may be using it, or Windows is blocking it.' }); } });
+
+/** A menu of microphones or cameras. Picking one also turns it on. */
+function deviceMenu(window, v, done) {
+  const key = v.kind === 'mic' ? 'recMicId' : 'recCameraId', on = v.kind === 'mic' ? 'recMic' : 'recCamera', now = settings.all()[key];
+  Menu.buildFromTemplate([{ id: '', label: 'Windows default' }, ...v.devices].map((d) => ({
+    label: d.label, type: 'radio', checked: d.id === now, click: () => { settings.set({ [key]: d.id, [on]: true }); done(); },
+  }))).popup({ window });
+}
 
 // ───────────────────────── drawing window
 
@@ -278,4 +280,4 @@ function onObjects(m) {
   draw({ do: 'objects', id: m.id, win: { ...rel(asked.win), w: asked.win.width, h: asked.win.height }, items: m.items.map((i) => ({ ...i, ...rel(i) })) });
 }
 
-module.exports = { start, open, toggle, stop, bindKeys, onObjects, busy: () => !!r, live, state: () => r?.state || '' };
+module.exports = { start, open, choices, choose, deviceMenu, toggle, stop, bindKeys, onObjects, busy: () => !!r, live, state: () => r?.state || '' };

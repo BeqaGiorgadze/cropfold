@@ -1,0 +1,23 @@
+name: Try recording
+on: { push: { branches: [try-recording] } }
+permissions: { contents: write }
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node node_modules/electron/install.js && dir node_modules\electron\dist\electron.exe
+        shell: cmd
+      - run: node_modules\electron\dist\electron.exe --use-fake-device-for-media-stream -r ./test/pre.js .
+        shell: cmd
+        timeout-minutes: 4
+      - if: always()
+        shell: bash
+        run: |
+          cat out/log.txt || true
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan try-results; git rm -rq --cached .; git add -f out; git commit -qm "Test results"; git push -qf origin try-results

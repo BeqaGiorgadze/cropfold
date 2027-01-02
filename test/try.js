@@ -1,0 +1,42 @@
+const {execSync,spawn}=require('child_process'),fs=require('fs'),path=require('path'),root=path.resolve('.'),koffi=require('koffi');
+const console={log:(...a)=>fs.appendFileSync(path.join(root,'out','log.txt'),a.join(' ')+'\n')};
+module.exports=async function(){
+const z=ms=>new Promise(r=>setTimeout(r,ms)),out=path.join(root,'out');fs.mkdirSync(out,{recursive:true});
+const u=koffi.load('user32.dll'),pos=u.func('bool SetCursorPos(int,int)'),me=u.func('void mouse_event(uint32_t,uint32_t,uint32_t,uint32_t,uintptr_t)'),kb=u.func('void keybd_event(uint8_t,uint8_t,uint32_t,uintptr_t)');
+const sc=u.func('uint32_t MapVirtualKeyW(uint32_t,uint32_t)');const VK={q:81,alt:18,shift:16,ctrl:17,r:82,l:76,s:83,esc:27,enter:13,p:80,del:46};const vk=k=>VK[k]??k.toUpperCase().charCodeAt(0);
+const key=async c=>{const a=c.split('+').map(vk);for(const k of a)kb(k,sc(k,0),0,0);await z(40);for(const k of a.reverse())kb(k,sc(k,0),2,0);await z(250)};
+const down=()=>me(2,0,0,0,0),up=()=>me(4,0,0,0,0),move=async(x,y)=>{pos(x,y);me(1,0,0,0,0);await z(40)};
+const click=async(x,y)=>{await move(x,y);down();await z(40);up();await z(200)};
+const drag=async(a,b)=>{await move(...a);down();await z(40);for(const t of [.2,.5,.8,1])await move(Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t));up();await z(200)};
+try{execSync('powershell -c "Set-DisplayResolution -Width 1920 -Height 1080 -Force"',{stdio:'inherit'})}catch{}
+await z(1500);
+const ud=path.join(root,'ud');
+const edge=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',['--app=file:///'+path.join(root,'test/page.html').replace(/\\/g,'/'),'--no-first-run','--user-data-dir='+path.join(root,'edge'),'--window-position=60,40','--window-size=1000,640'],{stdio:'ignore'});await z(6000);
+const {app:A,BrowserWindow,screen,nativeImage,dialog}=require('electron');dialog.showErrorBox=(a,b)=>console.log('ERROR BOX',a,b);
+await A.whenReady();await z(4000);
+const native=require(path.join(root,'src/main/native.js'));const {width:W,height:H}=screen.getPrimaryDisplay().size;console.log('screen',W,H,screen.getPrimaryDisplay().scaleFactor,require('os').release());
+const shot=async n=>{const d=native.grab({x:0,y:0,width:W,height:H});for(let i=3;i<d.length;i+=4)d[i]=255;fs.writeFileSync(path.join(out,n+'.png'),nativeImage.createFromBitmap(d,{width:W,height:H}).toPNG())};
+const all=()=>BrowserWindow.getAllWindows();const raw=n=>all().find(w=>w.webContents.getURL().includes(n));
+const win=n=>{const w=raw(n);if(!w)return null;if(!w.told){w.told=1;w.webContents.on('console-message',e=>/warn|error/.test(e.level)&&console.log('CON',n,e.message))}return {evaluate:(f,a)=>w.webContents.executeJavaScript(`(${f})(${JSON.stringify(a)??''})`),screenshot:async({path:p})=>fs.writeFileSync(p,(await w.webContents.capturePage()).toPNG())}};const shown=async n=>all().some(w=>w.isVisible()&&w.webContents.getURL().includes(n));
+const until=async(f,ms=8000)=>{const t=Date.now();while(!await f()){await z(80);if(Date.now()-t>ms){console.log('TIMED OUT',String(f));return false}}return true};
+const time=b=>b.evaluate(()=>document.getElementById('time').textContent.trim());
+const barClick=async(b,q)=>{const r=await b.evaluate(q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]},q);const o=raw('recbar').getBounds();await click(Math.round(o.x+r[0]),Math.round(o.y+r[1]))};
+const edgeWin=()=>native.listWindows().find(w=>/Try page/.test(w.title));console.log('edge',JSON.stringify(edgeWin()));
+await shot('0-desktop');
+const only=process.env.ONLY||'';
+
+const ovClick=async q=>{const r=await win('overlay').evaluate(q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]},q);await click(Math.round(r[0]),Math.round(r[1]))};
+const face=()=>win('overlay').evaluate(()=>document.querySelector('#modes .on').textContent+' / '+document.querySelector('#hotbar>:not(.away) .main').textContent.trim()+' / '+(document.getElementById('sel').hidden?'no area':document.getElementById('dims').textContent));
+const R=path.join(ud,'Recordings'),running=async()=>!!win('recbar')&&await win('recbar').evaluate(()=>!document.getElementById('run').hidden);
+const e=edgeWin();
+await key('alt+q');await until(()=>shown('overlay'));await z(500);console.log('opens',await face());await shot('1-open');
+await ovClick('[data-mode=record]');console.log('click Video',await face());await shot('2-video');
+await drag([e.x+2,e.y+2],[e.x+e.width-4,e.y+e.height-4]);console.log('area',await face());
+await ovClick('[data-rec=recCamera]');await z(1500);await drag([e.x+90,e.y+e.height-90],[e.x+800,e.y+480]);await shot('3-camera');
+await ovClick('[data-menu=mic]');await z(700);await shot('4-menu');await key('esc');await z(400);console.log('after menu: still open',await shown('overlay'),await face());
+await key('alt+q');await z(400);console.log('Alt+Q',await face());await key('alt+shift+r');await z(400);console.log('Alt+Shift+R',await face());await shot('5-again');
+await ovClick('[data-act=record]');await until(running,12000);await z(1800);await shot('6-recording');
+await key('alt+shift+r');await until(()=>shown('thumb'),15000);await z(500);console.log('stopped');await win('thumb').evaluate(()=>window.cropfold.thumbAction('close'));
+await key('alt+shift+r');await until(()=>shown('overlay'));await z(500);await key('enter');await until(running,12000);await z(1200);console.log('Enter records the screen');await key('alt+shift+r');await until(()=>shown('thumb'),15000);await win('thumb').evaluate(()=>window.cropfold.thumbAction('close'));
+await key('alt+q');await until(()=>shown('overlay'));await z(400);await drag([300,300],[700,520]);await ovClick('[data-tool=arrow]');await drag([340,340],[600,480]);await shot('7-shot');await key('enter');await until(()=>shown('thumb'));console.log('screenshot ok');
+fs.readdirSync(R).forEach((f,i)=>fs.copyFileSync(path.join(R,f),path.join(out,`video${i}.mp4`)));edge.kill();A.exit(0);};

@@ -212,7 +212,7 @@ async function grabDisplay(display) {
 
 /** Every shortcut, tray click and button comes through here. A press must never be lost. */
 function pressCapture(from, mode = 'shot') {
-  if (session?.visible && session.mode !== mode) endCapture(); // the other shortcut: switch over
+  if (session?.visible && session.mode !== mode) { setMode(mode); return; } // the other shortcut: switch over
   if (session?.visible) { // already open: bring it back to the front in case something covered it
     note('press', from, 'already open');
     for (const o of overlays.values()) { o.win.setOpacity(SOLID); o.win.showInactive(); o.win.moveTop(); }
@@ -226,7 +226,9 @@ function pressCapture(from, mode = 'shot') {
 }
 /** Pick what to record. While recording, the same press stops it. */
 function pressRecord(from) {
-  if (recorder.busy()) { note('press', from, 'recording'); recorder.toggle(); } else pressCapture(from, 'record');
+  if (recorder.busy()) { note('press', from, 'recording'); recorder.toggle(); }
+  else if (session?.visible && session.mode === 'record') { note('press', from, 'start'); tellOverlays('go'); }
+  else pressCapture(from, 'record');
 }
 
 /** Swap out capture screens that did not answer for fresh ones. */
@@ -270,7 +272,7 @@ async function startCapture(mode = 'shot', attempt = 1) {
         cursor: { x: cursor.x - o.display.bounds.x, y: cursor.y - o.display.bounds.y },
         windows: windows.map((w, index) => ({ index, x: w.x - phys.x, y: w.y - phys.y, width: w.width, height: w.height })),
         lastArea: s.lastArea?.display === o.display.id ? s.lastArea.rect : null,
-        mode, canRecord: !recorder.busy(), instantCopy: s.instantCopy, tool: s.tool,
+        mode, canRecord: !recorder.busy(), rec: recorder.choices(), instantCopy: s.instantCopy, tool: s.tool,
       });
     });
     // No answer: replace the screen and take the picture again, without needing another press.
@@ -314,12 +316,17 @@ ipcMain.on('overlay:claim', (e) => { // selection started here: clear it on the 
   for (const o of overlays.values()) if (o.win.webContents !== e.sender) o.win.webContents.send('reset', true);
   entryFor(e.sender)?.win.focus();
 });
-ipcMain.on('overlay:mode', (e, mode) => { // the Screenshot / Video switch
-  if (!session || !entryFor(e.sender) || !['shot', 'record'].includes(mode)) return;
+// The Screenshot / Video switch, and what a video should include
+const tellOverlays = (...m) => { for (const o of overlays.values()) o.win.webContents.send(...m); };
+function setMode(mode) {
+  if (!session || !['shot', 'record'].includes(mode) || (mode === 'record' && recorder.busy())) return;
   session.mode = mode;
   note('switched to', mode);
-  for (const o of overlays.values()) o.win.webContents.send('mode', mode);
-});
+  tellOverlays('mode', mode);
+}
+ipcMain.on('overlay:mode', (e, mode) => { if (entryFor(e.sender)) setMode(mode); });
+ipcMain.on('overlay:include', (e, patch) => { if (entryFor(e.sender)) { recorder.choose(patch); tellOverlays('choices', recorder.choices()); } });
+ipcMain.on('overlay:devices', (e, v) => { const o = entryFor(e.sender); if (o && session) recorder.deviceMenu(o.win, v, () => tellOverlays('choices', recorder.choices())); });
 ipcMain.on('overlay:cancel', () => endCapture());
 
 // Alt: which objects are under the pointer? Asked in screen pixels, answered in the overlay's.
@@ -354,7 +361,7 @@ ipcMain.on('overlay:finish', async (e, p) => {
   const label = win ? native.appName(win.pid) : '';
   settings.set({ lastArea: { display: o.display.id, rect: p.area || p.rect }, ...(p.tool ? { tool: p.tool } : {}) });
   endCapture();
-  if (p.action === 'record') return record(o.display, p.rect, label);
+  if (p.action === 'record') return record(o.display, p.rect, label, { go: true, cam: p.cam });
   try { await deliver({ ...p, label, display: o.display }); }
   catch (err) { report('Cropfold could not finish that capture', err); }
 });
@@ -362,9 +369,9 @@ ipcMain.on('overlay:finish', async (e, p) => {
 // ───────────────────────── recording
 
 const recordings = () => path.join(app.getPath('userData'), 'Recordings');
-function record(display, rect, label) {
+function record(display, rect, label, how) {
   hideThumb();
-  recorder.open(display, rect, label).catch((err) => { recorder.stop(); report('Cropfold could not start recording', err); });
+  recorder.open(display, rect, label, how).catch((err) => { recorder.stop(); report('Cropfold could not start recording', err); });
 }
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 function startRecorder() {
