@@ -431,11 +431,12 @@ async function finish(action) {
   if (busy || !S) return;
   sel ||= { ...full(), window: null }; // nothing picked: the whole screen
   if (typing) typing.finish();
+  const cam = camEl.hidden ? null : { x: camEl.offsetLeft - 6, y: camEl.offsetTop - 6 }; // read before the preview goes away
   busy = true; layout();
   try {
     let r = { x: Math.round(sel.x), y: Math.round(sel.y), w: Math.max(1, Math.round(sel.w)), h: Math.max(1, Math.round(sel.h)) };
     const area = r, mine = S;
-    if (action === 'record') { const cam = camEl.hidden ? null : { x: camEl.offsetLeft - 6, y: camEl.offsetTop - 6 }; filming(false); api.finish({ action, rect: r, cam, window: sel.window ?? null }); return; }
+    if (action === 'record') { api.finish({ action, rect: r, cam, window: sel.window ?? null }); return; }
     let object = null;
     if (hasCut()) {
       await cut.done();
